@@ -1,0 +1,8 @@
+node_modules/
+releases/
+build/
+package-lock.json
+*.webp
+*.png
+*.wav
+*.mp3

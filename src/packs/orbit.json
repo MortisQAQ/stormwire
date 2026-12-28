@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "orbital",
+  "title": "深空回声",
+  "lang": "en",
+  "rules": { "format": "knockout", "maxErrors": 3, "onError": "word" },
+  "lines": [
+    "open the outer hatch",
+    "our orbit is stable",
+    "align the solar array",
+    "confirm your call sign",
+    "we have lost sight of the moon",
+    "the capsule is ready for launch",
+    "the oxygen level is holding steady",
+    "turn the antenna toward the earth",
+    "keep the airlock closed until the green light flashes",
+    "the silver rings of the planet fill the eastern sky",
+    "we picked up a faint signal beyond the asteroid belt",
+    "your message has crossed a million miles of darkness"
+  ]
+}

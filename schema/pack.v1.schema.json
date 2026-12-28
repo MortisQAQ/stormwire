@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Stormwire · English transmission pack v1",
+  "description": "UTF-8 JSON up to 32 KiB. The game also validates unique sentences after case folding.",
+  "type": "object",
+  "required": [
+    "version",
+    "id",
+    "title",
+    "lang",
+    "lines"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,39}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 24,
+      "pattern": "^(?=.*[^ ])[\\p{L}0-9 ._-]+$"
+    },
+    "lang": {
+      "const": "en"
+    },
+    "lines": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 240,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 12,
+        "maxLength": 76,
+        "pattern": "^[A-Za-z]{1,16}(?: [A-Za-z]{1,16})+$"
+      }
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "knockout",
+            "attrition"
+          ],
+          "default": "knockout"
+        },
+        "onError": {
+          "type": "string",
+          "enum": [
+            "retry",
+            "word",
+            "line"
+          ],
+          "default": "retry"
+        },
+        "maxErrors": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "default": 3
+        }
+      }
+    }
+  },
+  "if": {
+    "type": "object",
+    "required": [
+      "rules"
+    ],
+    "properties": {
+      "rules": {
+        "type": "object",
+        "required": [
+          "format"
+        ],
+        "properties": {
+          "format": {
+            "const": "attrition"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "lines": {
+        "type": "array",
+        "minItems": 7
+      }
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "name": "stormwire",
+  "version": "0.1.0",
+  "description": "A browser-based, English typing knockout at a storm-battered radio station",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "vite",
+    "start": "node build/host.cjs",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "bake": "node tools/bake.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "format": "prettier --write \"src/**/*.{svelte,ts,css,json}\" \"tests/**/*.{mjs,ts}\" \"tools/*.{mjs,ts}\" *.ts *.js index.html",
+    "release": "npm run build && node tools/release.mjs",
+    "balance": "node --import tsx tools/balance.ts",
+    "test:rooms": "node tests/rooms.mjs",
+    "verify": "npm run check && npm test && npm run build && npm run test:rooms && npm run test:browser"
+  },
+  "engines": {
+    "node": "^22.12 || >=24"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "@fontsource/ibm-plex-mono": "^6.0.1",
+    "svelte": "^5.63.0",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@types/node": "^24.19.5",
+    "@types/three": "^0.188.0",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte-check": "^4.8.2",
+    "tsx": "^4.23.16",
+    "typescript": "5.9",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "license": "MIT"
+}

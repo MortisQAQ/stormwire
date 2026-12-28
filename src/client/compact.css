@@ -1,0 +1,320 @@
+/* A taller display fits touch devices and portrait browser windows.
+ * Its coordinate system is independent of the cabinet projection in view.ts.
+ */
+.narrow #monitor {
+  width: 404px;
+  height: 414px;
+}
+.narrow #fallback,
+.narrow #rig {
+  opacity: 1;
+}
+.narrow #rig {
+  mask-image: linear-gradient(transparent calc(var(--rail) - 20px), #000 var(--rail));
+}
+.narrow #fallback {
+  mask-image: linear-gradient(transparent 29%, #000 34%);
+}
+.narrow .homecopy {
+  left: 23px;
+  right: 23px;
+  top: 34px;
+}
+.narrow .radar {
+  width: 233px;
+  height: 233px;
+  top: -44px;
+  right: -62px;
+  opacity: 0.4;
+}
+.narrow .eyebrow {
+  font-size: 13px;
+  letter-spacing: 2.5px;
+}
+.narrow h1 {
+  font-size: 50px;
+  letter-spacing: 2px;
+  margin: 12px 0;
+}
+.narrow .subtitle {
+  font-size: 17px;
+  letter-spacing: 0.2px;
+}
+.narrow .subtitle b {
+  font-size: 18px;
+}
+.narrow .subtitle i {
+  margin: 0 10px;
+}
+.narrow .homecopy .bar {
+  margin-top: 39px;
+  gap: 12px;
+}
+.narrow .homecopy .bar .btn {
+  min-width: 0;
+  flex: 1;
+  padding: 0 5px;
+  font-size: 18px;
+}
+.narrow kbd {
+  display: none;
+}
+.narrow .baseline {
+  height: 114px;
+  left: 24px;
+  right: 24px;
+  bottom: 10px;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  align-content: center;
+}
+.narrow .baseline .textbtn {
+  font-size: 16px;
+  height: 44px;
+}
+.narrow .baseline [data-go='packs'] {
+  order: 3;
+  width: 100%;
+  justify-content: flex-start;
+}
+.narrow .baseline [data-go='packs'] b {
+  margin-left: auto;
+  max-width: 11em;
+}
+.narrow .heat,
+.narrow .spectate {
+  padding: 19px 20px 13px;
+}
+.narrow .heathead {
+  height: 47px;
+  gap: 5px;
+}
+.narrow .heathead > div {
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-start;
+}
+.narrow .heathead .clockgroup {
+  align-items: flex-end;
+}
+.narrow .heathead .sep {
+  display: none;
+}
+.narrow .phase {
+  font-size: 16px;
+}
+.narrow .target {
+  font-size: 15px;
+}
+.narrow .lives {
+  font-size: 14px;
+  gap: 8px;
+}
+.narrow #lamps {
+  gap: 4px;
+}
+.narrow #lamps i {
+  width: 9px;
+  height: 13px;
+}
+.narrow .clock {
+  font-size: 22px;
+}
+.narrow .typebox {
+  height: 123px;
+}
+.narrow .phrase {
+  line-height: 1.36;
+}
+.narrow .hudline {
+  height: 61px;
+  align-items: flex-start;
+  padding-top: 11px;
+  font-size: 13px;
+}
+.narrow .hudline > div {
+  gap: 4px;
+}
+.narrow .hudline b {
+  font-size: 15px;
+}
+.narrow #typed {
+  margin-left: 4px;
+}
+.narrow .guidance {
+  top: 35px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.narrow .hudline .sep {
+  margin: 0 3px;
+}
+.narrow #board[data-count] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 18px;
+  margin-top: 5px;
+  padding-top: 9px;
+}
+.narrow .racer-name {
+  height: 19px;
+  font-size: 14px;
+  gap: 5px;
+}
+.narrow .racer-name b {
+  font-size: 13px;
+}
+.narrow #board[data-count='2'] .racer-name {
+  font-size: 16px;
+}
+.narrow .racer .rail {
+  margin-top: 4px;
+}
+.narrow #board[data-count='2'] {
+  padding-top: 22px;
+}
+.narrow .result {
+  flex-direction: column;
+  gap: 9px;
+  padding: 18px 23px 14px;
+  height: 100%;
+}
+.narrow .endcopy {
+  width: 100%;
+  height: auto;
+}
+.narrow .endcopy h2 {
+  font-size: 27px;
+  margin: 4px 0;
+}
+.narrow .endcopy p {
+  font-size: 15px;
+}
+.narrow .metrics {
+  gap: 16px;
+  font-size: 14px;
+}
+.narrow .metrics strong {
+  font-size: 18px;
+}
+.narrow .endcopy .metrics {
+  margin: 6px 0 9px;
+  padding: 0;
+  border: none;
+}
+.narrow .endcopy .bar {
+  gap: 22px;
+}
+.narrow .endcopy .btn,
+.narrow .lobby .btn {
+  font-size: 16px;
+  min-height: 39px;
+  padding: 0 16px;
+}
+.narrow .endcopy .textbtn {
+  font-size: 15px;
+}
+.narrow .standings {
+  width: 100%;
+  padding: 0;
+  border: none;
+}
+.narrow .boardtitle {
+  height: 27px;
+  font-size: 15px;
+  margin: 0;
+}
+.narrow .standings .row {
+  height: 22px;
+  font-size: 14px;
+}
+.narrow .standings .row span,
+.narrow .standings .row b {
+  font-size: 13px;
+}
+.narrow .pass h2 {
+  font-size: 45px;
+}
+.narrow .lobby {
+  padding: 22px 18px;
+}
+.narrow .lobbyhead h2 {
+  font-size: 17px;
+}
+.narrow .code {
+  font-size: 21px;
+  letter-spacing: 2px;
+  margin-left: 6px;
+}
+.narrow .lobbyhead .btn {
+  font-size: 13px;
+  padding: 0 10px;
+  min-height: 36px;
+}
+.narrow .lobbyInfo {
+  gap: 5px;
+  font-size: 13px;
+  flex-wrap: wrap;
+  margin: 9px 0 14px;
+}
+.narrow .lobbyInfo strong {
+  max-width: 12em;
+}
+.narrow .lobbyInfo span:last-child {
+  width: 100%;
+}
+.narrow .seats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.narrow .seat {
+  height: 46px;
+  padding-left: 10px;
+}
+.narrow .seat span {
+  font-size: 15px;
+}
+.narrow .seat i,
+.narrow .seat.empty {
+  font-size: 12px;
+}
+.narrow .lobby .bar {
+  gap: 9px;
+}
+.narrow .lobby .who {
+  font-size: 13px;
+}
+.narrow .lobby .textbtn {
+  font-size: 14px;
+}
+.narrow #observed {
+  font-size: 15px;
+  margin: 9px 0;
+}
+.narrow #observe-board {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+.narrow #observe-board .row {
+  height: 24px;
+  gap: 10px;
+  font-size: 14px;
+}
+.narrow #observe-board .row span {
+  font-size: 13px;
+}
+.narrow #toast {
+  width: max-content;
+  font-size: 14px;
+  padding: 10px 15px;
+}
+@media (max-width: 360px) {
+  .wordmark {
+    font-size: 17px;
+  }
+  .tool {
+    width: 29px;
+  }
+  header {
+    padding: 10px;
+  }
+}

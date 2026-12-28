@@ -1,0 +1,130 @@
+<script lang="ts">
+  import { ranking, accuracy, wpm, type Snapshot, type Player } from '../../core/match.ts'
+  import type { screenFor } from '../session.ts'
+  import { type Actions, two, asClock } from '../ui.ts'
+  import { icon } from '../icons.ts'
+  let {
+    s,
+    p,
+    online,
+    host,
+    mode,
+    go,
+  }: {
+    s: Snapshot
+    p: Player
+    online: boolean
+    host: boolean
+    mode: ReturnType<typeof screenFor>
+    go: Actions['go']
+  } = $props()
+  const win = $derived(s.winner === p.id)
+  const still = $derived(s.phase !== 'over')
+  const note = $derived(
+    {
+      errors: p.errors + ' 次失误，信号耗尽',
+      slow: '晋级名额已满',
+      timeout: '超时未晋级',
+      leave: '已离开房间',
+      '': '频道已关闭',
+    }[p.loss],
+  )
+  const left = $derived(s.until - s.now)
+</script>
+
+{#snippet metrics()}
+  <div class="metrics">
+    <div><strong>{wpm(p, s)}</strong> WPM</div>
+    <div><strong>{accuracy(p)}%</strong> 准确率</div>
+    <div><strong>{p.misses}</strong> 失误</div>
+  </div>
+{/snippet}
+{#if mode === 'pass'}
+  <div class="pass">
+    <div class="eyebrow">SIGNAL RECEIVED</div>
+    <h2>成功晋级</h2>
+    <p>第 {s.round} 轮 · 第 {p.place} 名</p>
+    {@render metrics()}
+    <div id="wait">
+      {s.phase === 'break'
+        ? '下一轮将在 ' + Math.ceil(left / 1000) + ' 秒后开始'
+        : '等待其他电台 · ' + asClock(left)}
+    </div>
+  </div>
+{:else if mode === 'watch'}
+  <div class="spectate">
+    <div class="heathead">
+      <div><b class="phase">LIVE / {two(s.round)}</b>　观战中</div>
+      <button class="textbtn" data-go="exit" onclick={() => go('exit')}>
+        {@html icon('out')}退出观战
+      </button>
+    </div>
+    <p id="observed">{s.phase === 'break' ? '下一轮即将开始' : s.text}</p>
+    <div id="observe-board">
+      {#each ranking(s).filter((q) => s.order.includes(q.id)) as q (q.id)}
+        <div class="row">
+          <div>
+            {q.name}{#if q.bot}<small>AI</small>{/if}
+          </div>
+          <div class="rail"><i style:width={(q.index * 100) / s.text.length + '%'}></i></div>
+          <span>
+            {q.status === 'out'
+              ? '断讯'
+              : q.status === 'safe'
+                ? '已晋级'
+                : q.index + ' / ' + s.text.length}
+          </span>
+        </div>
+      {/each}
+    </div>
+  </div>
+{:else}
+  <div class="result">
+    <div class="endcopy">
+      <div class={['eyebrow', { red: !win }]}>{win ? 'LAST STATION' : 'SIGNAL LOST'}</div>
+      <h2>{win ? '守住了最后的频段' : '你的电台已断讯'}</h2>
+      <p><b>第 {p.place} 名</b>　{win ? '最后一座在线电台' : note}</p>
+      {@render metrics()}
+      <div class="bar">
+        {#if !online}
+          <button class="btn primary" data-go="again" onclick={() => go('again')}>
+            {@html icon('redo')}再来一局 <kbd>Enter</kbd>
+          </button>
+        {:else if still}
+          <button class="btn primary" data-go="watch" onclick={() => go('watch')}>继续观战</button>
+        {:else if host}
+          <button class="btn primary" data-go="return" onclick={() => go('return')}>返回房间</button>
+        {:else}
+          <small>等待房主返回房间</small>
+        {/if}
+        <button class="textbtn" data-go="exit" onclick={() => go('exit')}>
+          {@html icon('home')}返回首页
+        </button>
+      </div>
+    </div>
+    <div class="standings">
+      <div class="boardtitle">
+        {still ? (online ? '实时战况' : '出局时战况') : s.winner ? '本局排名' : '全员断讯'}<small>
+          ROUND {two(s.round)}
+        </small>
+      </div>
+      {#each ranking(s) as q, i (q.id)}
+        <div class={['row', { self: p.id === q.id }]}>
+          <b>{still && q.status === 'typing' ? '·' : two(q.place || i + 1)}</b>
+          <div>
+            {q.id === p.id ? '你' : q.name}{#if q.bot}<small>AI</small>{/if}
+          </div>
+          <span>
+            {q.id === s.winner
+              ? '冠军'
+              : q.status === 'out'
+                ? '第 ' + q.outAt + ' 轮出局'
+                : q.status === 'safe'
+                  ? '已晋级'
+                  : '在线'}
+          </span>
+        </div>
+      {/each}
+    </div>
+  </div>
+{/if}

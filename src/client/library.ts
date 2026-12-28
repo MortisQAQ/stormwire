@@ -1,0 +1,100 @@
+import { parsePack, parsePackFile, type Pack } from '../core/pack.ts'
+import { type Difficulty } from '../core/match.ts'
+import type { ClientMod } from '../mods/api.ts'
+
+export class Library {
+  readonly builtin: Pack[]
+  private custom: Pack[] = []
+  private selected: string
+  settings = {
+    mods: {} as Record<string, boolean>,
+    skill: 1 as Difficulty,
+    muted: false,
+    volume: 68,
+    weather: 44,
+    music: 36,
+    reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    quality: 1,
+    call: 'OP' + Math.floor(100 + Math.random() * 900),
+  }
+  constructor(builtin: Pack[], mods: ClientMod[]) {
+    this.builtin = builtin
+    this.selected = builtin[0].id
+    this.settings.mods = Object.fromEntries(mods.map((m) => [m.id, m.enabledByDefault]))
+    try {
+      const data = JSON.parse(localStorage.getItem('stormwire:v1') || 'null')
+      if (!data || typeof data !== 'object') return
+      if (Array.isArray(data.custom))
+        for (const raw of data.custom.slice(0, 24)) {
+          try {
+            const p = parsePack(raw)
+            if (!this.all.some((old) => old.id === p.id)) this.custom.push(p)
+          } catch {}
+        }
+      if (this.all.some((p) => p.id === data.selected)) this.selected = data.selected
+      const s = this.settings
+      for (const { id } of mods) if (typeof data.mods?.[id] === 'boolean') s.mods[id] = data.mods[id]
+      if ([0, 1, 2].includes(data.skill)) s.skill = data.skill
+      for (const v of ['muted', 'reduced'] as const) if (typeof data[v] === 'boolean') s[v] = data[v]
+      for (const v of ['volume', 'weather', 'music'] as const)
+        if (Number.isFinite(data[v])) s[v] = Math.min(100, Math.max(0, data[v]))
+      if ([1, 0.65, 2].includes(data.quality)) s.quality = data.quality
+      if (typeof data.call === 'string' && /^[a-zA-Z0-9_-]{1,12}$/.test(data.call)) s.call = data.call
+    } catch {}
+  }
+  get all() {
+    return this.builtin.concat(this.custom)
+  }
+  get pack() {
+    return this.all.find((p) => p.id === this.selected) ?? this.builtin[0]
+  }
+  save() {
+    try {
+      localStorage.setItem(
+        'stormwire:v1',
+        JSON.stringify({ ...this.settings, selected: this.selected, custom: this.custom }),
+      )
+      return true
+    } catch {
+      return false
+    }
+  }
+  choose(id: string) {
+    if (!this.all.some((p) => p.id === id)) throw Error('找不到题库')
+    this.selected = id
+    return this.save()
+  }
+  remove(id: string) {
+    this.custom = this.custom.filter((p) => p.id !== id)
+    if (this.selected === id) this.selected = this.builtin[0].id
+    return this.save()
+  }
+  install(content: string) {
+    const p = parsePackFile(content)
+    const old = this.all.find((x) => x.id === p.id)
+    if (old) {
+      if (JSON.stringify(old) !== JSON.stringify(p))
+        throw Error('题库 ID 已存在，请更换 id 或先移除旧版')
+      return this.choose(p.id)
+    }
+    if (this.custom.length >= 24) throw Error('自定义题库已满，请先移除一包')
+    this.custom.push(p)
+    return this.choose(p.id)
+  }
+  export(id: string) {
+    const pack = this.all.find((p) => p.id === id)
+    if (!pack) return
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' }),
+    )
+    const a = document.createElement('a')
+    a.href = url
+    a.download = pack.id + '.json'
+    document.body.append(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 3000)
+  }
+}
+
+export type Settings = Library['settings']

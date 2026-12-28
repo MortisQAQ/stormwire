@@ -1,0 +1,397 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import { openView } from '../art/view.ts'
+  import { difficulties } from '../core/match.ts'
+  import { keyboard } from './keyboard.ts'
+  import { Library, type Settings } from './library.ts'
+  import { builtins, mods } from './catalog.ts'
+  import { ModHost } from './mod-host.ts'
+  import { RadioAudio } from './sound.ts'
+  import { initialState, screenFor, PlaySession, type PresentationEvent } from './session.ts'
+  import { invitedCode, inviteUrl, type Actions, type Panel, type UserAction } from './ui.ts'
+  import Dialogs from './components/Dialogs.svelte'
+  import Home from './components/Home.svelte'
+  import Lobby from './components/Lobby.svelte'
+  import Race from './components/Race.svelte'
+  import Standings from './components/Standings.svelte'
+  import Toolbar from './components/Toolbar.svelte'
+
+  const lib = new Library(builtins, mods)
+  let extensions: ModHost
+  let monitor: HTMLElement
+  let modHint = $state('')
+  const audio = new RadioAudio()
+  let view: ReturnType<typeof openView>
+  let input: HTMLInputElement
+  let alert: HTMLDivElement
+  let settings = $state.raw({ ...lib.settings })
+  let pack = $state.raw(lib.pack)
+  let client = $state.raw(initialState())
+  let panel = $state<Panel>()
+  let notice = $state('')
+  let toast = $state('')
+  let wrongKey = $state('')
+  let renderer = $state('static')
+  let clearToast = 0
+  let missAt: number | undefined
+  const s = $derived(client.match)
+  const me = $derived(s?.racers.find((p) => p.id === client.self))
+  const mode = $derived(s && me ? screenFor(s, me, client.watching) : undefined)
+  const active = $derived(!!s && mode !== 'result')
+  const session = new PlaySession({
+    update: (next) => {
+      client = next
+      if (wrongKey && next.match) {
+        missAt ??= next.match.now
+        if (next.match.now - missAt >= 680) wrongKey = ''
+      }
+    },
+    effect: playCue,
+    notice: notify,
+  })
+
+  function mix() {
+    audio.set(settings.muted, settings.volume / 100, settings.weather / 100, settings.music / 100)
+  }
+  function remember(saved: boolean) {
+    if (!saved) notify('本次更改仅在当前页面有效')
+  }
+  function apply(patch: Partial<Settings>) {
+    Object.assign(lib.settings, patch)
+    settings = { ...lib.settings }
+    mix()
+    audio.unlock()
+    if ('reduced' in patch) {
+      if (settings.reduced) alert.getAnimations().forEach((animation) => animation.cancel())
+      view.motion(settings.reduced)
+    }
+    if ('mods' in patch) extensions.configure(mods, settings.mods)
+    if ('quality' in patch) {
+      view.quality(settings.quality)
+      renderer = view.info().renderer
+      if (settings.quality === 2 && renderer !== 'three')
+        notify('此设备无法开启实时 3D，已切换到低功耗画面')
+    }
+    remember(lib.save())
+  }
+  function notify(message: string) {
+    if (panel) {
+      notice = message
+      return
+    }
+    toast = message
+    clearTimeout(clearToast)
+    clearToast = window.setTimeout(() => (toast = ''), 2600)
+  }
+  function close() {
+    panel = undefined
+    notice = ''
+    session.resume(performance.now())
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  }
+  function show(which: Panel) {
+    if (active) session.pause(performance.now())
+    toast = ''
+    notice = ''
+    panel = which
+  }
+  function screenCue(event: 'win' | 'lose' | 'pass' | 'miss') {
+    if (settings.reduced) return
+    const good = event === 'win' || event === 'pass'
+    const hue = event === 'win' ? '#ffb24f' : good ? '#61e7c8' : '#fc4c2e'
+    const duration = event === 'miss' ? 330 : good ? 650 : 480
+    alert.getAnimations().forEach((animation) => animation.cancel())
+    alert.animate(
+      [
+        { boxShadow: 'inset 0 0 3px 3px ' + hue + ',inset 0 0 65px ' + hue + 'a8' },
+        { boxShadow: 'inset 0 0 50px ' + hue + '00' },
+      ],
+      { duration, easing: 'ease-out' },
+    )
+  }
+  function playCue(event: PresentationEvent) {
+    extensions.dispatch(event)
+    switch (event.type) {
+      case 'key': {
+        view.press(event.key, event.wrong)
+        audio.key(event.key === ' ')
+        missAt = undefined
+        wrongKey = event.wrong ? event.key : ''
+        if (event.wrong) {
+          audio.miss()
+          screenCue('miss')
+        }
+        break
+      }
+      case 'count':
+        wrongKey = ''
+        audio.count(event.remaining === 0)
+        break
+      case 'pass':
+        wrongKey = ''
+        screenCue('pass')
+        audio.ended(true)
+        break
+      case 'lose':
+      case 'win':
+        close()
+        input.blur()
+        screenCue(event.type)
+        audio.play(false)
+        audio.ended(event.type === 'win')
+        break
+      case 'danger':
+        audio.danger()
+        break
+      case 'eliminated':
+        audio.dropout()
+        break
+      case 'joined':
+      case 'start':
+      case 'reset':
+        close()
+        wrongKey = ''
+        input.blur()
+        toast = ''
+        alert.getAnimations().forEach((animation) => animation.cancel())
+        view.inGame(event.type === 'start')
+        view.signal(0)
+        audio.play(event.type === 'start')
+        if (event.type === 'reset' && invitedCode())
+          history.replaceState(null, '', location.pathname + location.search)
+        break
+    }
+  }
+  $effect(() => {
+    if (!s || !me) return
+    // Three physical lamps indicate relative signal even for 1–5 mistake mods.
+    const count = me.status === 'out' ? 3 : Math.floor((3 * me.errors) / s.rules.maxErrors)
+    view?.signal(count)
+    audio.play(mode !== 'result', s.cutoff === 1)
+  })
+  async function invite() {
+    const room = client.room
+    if (!room) return
+    try {
+      await navigator.clipboard.writeText(inviteUrl(room.code))
+      notify('已复制邀请链接')
+    } catch {
+      if (client.room) show('invite')
+    }
+  }
+  function go(action: UserAction) {
+    audio.unlock()
+    if (action !== 'sound') audio.click()
+    if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
+    switch (action) {
+      case 'sound':
+        apply({ muted: !settings.muted })
+        audio.click()
+        break
+      case 'fullscreen':
+        if (document.fullscreenElement) void document.exitFullscreen()
+        else
+          void document.documentElement.requestFullscreen().catch(() => notify('请允许此页面进入全屏'))
+        break
+      case 'solo':
+      case 'again':
+        view.press('enter')
+        session.startSolo(
+          pack,
+          settings.skill,
+          crypto.getRandomValues(new Uint32Array(1))[0],
+          performance.now(),
+        )
+        break
+      case 'exit':
+        session.exit()
+        break
+      case 'close':
+        if (panel === 'friends' && client.connecting) session.exit(false)
+        close()
+        break
+      case 'watch':
+        session.watch()
+        break
+      case 'start':
+      case 'return':
+        session.roomAction(action)
+        break
+      case 'invite':
+        void invite()
+        break
+      default:
+        show(action)
+    }
+  }
+  const actions: Actions = {
+    go,
+    notice: notify,
+    apply,
+    skill(d) {
+      close()
+      apply({ skill: d })
+    },
+    select(id) {
+      const saved = lib.choose(id)
+      pack = lib.pack
+      close()
+      remember(saved)
+    },
+    install(content) {
+      try {
+        const saved = lib.install(content)
+        pack = lib.pack
+        close()
+        notify('已选用「' + pack.title + '」' + (saved ? '' : '，仅当前页有效'))
+      } catch (error) {
+        notify((error as Error).message)
+      }
+    },
+    remove(id) {
+      const saved = lib.remove(id)
+      pack = lib.pack
+      show('packs')
+      remember(saved)
+    },
+    connect(request) {
+      notice = ''
+      apply({ call: request.name })
+      const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'
+      session.connect(scheme + '//' + location.host + '/wire', request)
+    },
+  }
+  function enterAction(): UserAction | undefined {
+    if (!s && !client.room) return 'solo'
+    if (!client.room && mode === 'result') return 'again'
+    if (!s && client.room?.host === client.self && (client.room.people.length > 1 || client.room.fill))
+      return 'start'
+    return undefined
+  }
+  function visibility() {
+    mix()
+    if (document.hidden && !client.room && active && !panel) show('pause')
+  }
+  function focusKeys(e: PointerEvent) {
+    if (
+      active &&
+      !panel &&
+      e.target instanceof Element &&
+      e.target.closest('#monitor') &&
+      !e.target.closest('button')
+    ) {
+      audio.unlock()
+      input.focus({ preventScroll: true })
+    }
+  }
+  onMount(() => {
+    extensions = new ModHost(
+      monitor,
+      (text) => (modHint = text),
+      (id, error) => {
+        console.error('Mod failed', id, error)
+        notify('本地扩展已停用 · ' + id)
+      },
+    )
+    extensions.configure(mods, settings.mods)
+    view = openView(settings.quality)
+    view.motion(settings.reduced)
+    renderer = view.info().renderer
+    mix()
+    if (invitedCode()) show('friends')
+    const detach = keyboard(
+      input,
+      () => ({ modal: !!panel, active, online: !!client.room, enter: enterAction() }),
+      go,
+      (key) => session.strike(key, performance.now()),
+      notify,
+    )
+    let frame = 0,
+      lastStep = 0
+    function animate(now: number) {
+      frame = requestAnimationFrame(animate)
+      if (document.hidden) return
+      if (now - lastStep > 31) {
+        lastStep = now
+        session.tick(performance.now())
+      }
+      view.update(now)
+    }
+    frame = requestAnimationFrame(animate)
+    return () => {
+      cancelAnimationFrame(frame)
+      detach()
+      clearTimeout(clearToast)
+      extensions.dispose()
+      session.exit(false)
+      audio.dispose()
+      view.dispose()
+    }
+  })
+</script>
+
+<svelte:document onvisibilitychange={visibility} onpointerdown={focusKeys} />
+<svelte:window
+  onpagehide={() => {
+    if (client.room || client.connecting) session.exit()
+  }}
+/>
+<div id="vista" aria-hidden="true">
+  <div id="ocean"></div>
+  <div id="lens"></div>
+  <canvas id="rain"></canvas>
+  <div id="fallback"></div>
+  <canvas id="rig"></canvas>
+  <div id="falloff"></div>
+</div>
+<Toolbar {active} online={!!client.room} muted={settings.muted} {go} />
+<main bind:this={monitor} id="monitor" aria-label="电台终端">
+  <section id="content">
+    {#if s && me && mode}
+      {#if mode === 'live'}
+        <Race {s} p={me} online={!!client.room} {wrongKey} {modHint} />
+      {:else}
+        <Standings
+          {s}
+          p={me}
+          {mode}
+          {go}
+          online={!!client.room}
+          host={client.room?.host === client.self}
+        />
+      {/if}
+    {:else if client.room}
+      <Lobby room={client.room} self={client.self} {go} />
+    {:else}
+      <Home {pack} skill={difficulties[settings.skill]} {go} />
+    {/if}
+  </section>
+  <div id="alert" bind:this={alert} aria-hidden="true"></div>
+</main>
+{#if panel}
+  <Dialogs
+    {panel}
+    {notice}
+    online={!!client.match && !!client.room}
+    invite={client.room ? inviteUrl(client.room.code) : ''}
+    {settings}
+    {actions}
+    {pack}
+    {lib}
+    connecting={client.connecting}
+    {renderer}
+  />
+{/if}
+<div id="toast" role="status" hidden={!toast}>{toast}</div>
+<input
+  id="keys"
+  bind:this={input}
+  type="text"
+  lang="en"
+  autocomplete="off"
+  autocapitalize="off"
+  autocorrect="off"
+  spellcheck="false"
+  aria-label="输入英文电文"
+  tabindex="-1"
+/>

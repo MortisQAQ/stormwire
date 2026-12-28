@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "cold-front",
+  "title": "冷锋挑战",
+  "lang": "en",
+  "rules": {
+    "format": "attrition",
+    "onError": "line",
+    "maxErrors": 4
+  },
+  "lines": [
+    "turn on the mast light",
+    "the last buoy is red",
+    "a warning came from the west",
+    "one small sail is still out there",
+    "an old bell sounds across the bay",
+    "watch the needle as the clouds break",
+    "the final boat comes home just before dawn"
+  ]
+}
