@@ -20,6 +20,7 @@
 
   const lib = new Library(builtins, mods)
   let extensions: ModHost
+  let surfaced = $state(false)
   let monitor: HTMLElement
   let modHint = $state('')
   const audio = new RadioAudio()
@@ -158,6 +159,10 @@
         close()
         input.blur()
         screenCue(event.type)
+        if (event.type === 'win') {
+          view.vent(true)
+          audio.vent(true)
+        }
         audio.play(false)
         audio.ended(event.type === 'win')
         break
@@ -165,13 +170,16 @@
         audio.danger()
         break
       case 'eliminated':
+        view.release(event.id, event.delay)
         audio.dropout(event.pan, event.delay, event.self)
         dropped.push(event.self ? '你' : event.name)
         announce(dropped.join('、') + ' 断讯')
         break
       case 'checkpoint':
+        view.vent()
+        audio.vent()
         audio.relay(1, 0.26, 0.92, 0.36)
-        if (!dropped.length) announce('通过关闸 · 还剩 ' + event.left + ' 台')
+        if (!dropped.length) announce('通过关闸 · 还剩 ' + event.left + ' 舱')
         break
       case 'overload':
         audio.overload()
@@ -193,8 +201,9 @@
         toast = ''
         announce('')
         alert.getAnimations().forEach((animation) => animation.cancel())
-        view.inGame(event.type === 'start')
-        view.signal(0)
+        surfaced = false
+        view.reset()
+        audio.resetEnd()
         audio.play(event.type === 'start')
         if (event.type === 'reset' && invitedCode())
           history.replaceState(null, '', location.pathname + location.search)
@@ -202,10 +211,14 @@
     }
   }
   $effect(() => {
-    if (!s || !me) return
-    // Three physical lamps indicate relative signal even for 1–5 mistake mods.
-    const count = me.status === 'out' ? 3 : Math.floor((3 * me.errors) / s.rules.maxErrors)
-    view?.signal(count)
+    if (!s || !me) {
+      view?.standby(
+        client.room?.pace ?? settings.pace,
+        client.room?.fill ? 8 : client.room?.people.length,
+      )
+      return
+    }
+    view?.sync(s, me, !!panel && !client.room, race?.alive, race?.rival?.id)
     audio.play(mode !== 'result' && (!!client.room || !panel), s.cutoff === 1, race?.pressure)
   })
   async function invite() {
@@ -334,8 +347,11 @@
       },
     )
     extensions.configure(mods, settings.mods)
-    view = openView(settings.quality)
+    view = openView(settings.quality, () => {
+      surfaced = true
+    })
     view.motion(settings.reduced)
+    view.standby(settings.pace)
     renderer = view.info().renderer
     mix()
     if (invitedCode()) show('friends')
@@ -377,25 +393,43 @@
   }}
 />
 <div id="vista" aria-hidden="true">
-  <div id="ocean"></div>
-  <div id="lens"></div>
-  <canvas id="rain"></canvas>
-  <div id="fallback"></div>
-  <canvas id="rig"></canvas>
+  <div id="ocean">
+    <div id="shaft"></div>
+    <canvas id="cables"></canvas>
+    <canvas id="rig"></canvas>
+    <canvas id="bubbles"></canvas>
+  </div>
+  <div id="hood"></div>
+  <div id="cabin">
+    <canvas id="meters"></canvas>
+    <canvas id="plungers"></canvas>
+  </div>
   <div id="falloff"></div>
 </div>
 <Toolbar {active} online={!!client.room} muted={settings.muted} {go} />
-<main bind:this={monitor} id="monitor" aria-label="电台终端">
+<main bind:this={monitor} id="monitor" aria-label="深井电报机">
   <section id="content">
     {#if s && me && mode}
       {#if mode === 'live'}
         {#if race}
-          <Chase {s} p={me} {race} {wrongKey} {modHint} {bulletin} />
+          <Chase
+            {s}
+            p={me}
+            {race}
+            onColumn={(x, advance) => {
+              view.column(x, advance)
+              if (advance) audio.carriage()
+            }}
+            {wrongKey}
+            {modHint}
+            {bulletin}
+          />
         {:else}
           <Race {s} p={me} online={!!client.room} {wrongKey} {modHint} />
         {/if}
       {:else}
         <Standings
+          {surfaced}
           {s}
           p={me}
           {mode}

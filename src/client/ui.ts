@@ -5,8 +5,8 @@ import type { Settings } from './library.ts'
 export const dialogs = {
   pause: ['比赛暂停', 'pause'],
   leave: ['离开比赛？', 'out'],
-  settings: ['电台设置', 'gear'],
-  skill: ['选择电脑难度', 'level'],
+  settings: ['舱内设置', 'gear'],
+  skill: ['对手配速', 'level'],
   help: ['玩法说明', 'help'],
   packs: ['题库工坊', 'folder'],
   editor: ['新建英文题库', 'book'],

@@ -1,7 +1,7 @@
 import type { Player, Snapshot } from '../core/match.ts'
 import type { GameEvent } from '../mods/api.ts'
 
-const sides = [-0.72, 0.53, -0.42, 0.85, -0.9, 0.34, -0.55, 0.71]
+import { berth, panFor } from '../art/line.ts'
 
 /** Consume transitions, including changes between the last key and the results.
  * The same path handles solo state and coalesced network snapshots. Only a few
@@ -18,6 +18,7 @@ export class RaceSignals {
   private previous = 0
 
   update(s: Snapshot, me: Player, emit: (event: GameEvent) => void, screen: string) {
+    const selfSeat = s.racers.findIndex((p) => p.id === me.id)
     const alive = s.racers.filter((p) => p.status !== 'out')
     const audible = screen === 'live' || screen === 'watch'
     const justRacing = !this.out.has(me.id)
@@ -34,7 +35,7 @@ export class RaceSignals {
             id: p.id,
             name: p.name,
             self,
-            pan: self ? 0 : sides[i],
+            pan: self ? 0 : panFor(berth(i, selfSeat)),
             delay: serial++ * 0.235,
           })
         }
@@ -45,7 +46,7 @@ export class RaceSignals {
       const gap = Math.abs(me.index - p.index)
       if (gap < closest) {
         closest = gap
-        nearest = sides[i]
+        nearest = panFor(berth(i, selfSeat))
       }
     }
     if (s.gates && s.round > this.stage) {

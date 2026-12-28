@@ -76,6 +76,6 @@ const source = [
   'wrangler.jsonc',
 ]
 for (const dir of ['src', 'assets', 'tools', 'tests', 'docs', 'schema', 'examples']) {
-  await collect(dir, /\.(md|ts|mjs|svelte|css|json|webp|mp3|png|jpg|wav|txt)$/, source)
+  await collect(dir, /\.(md|ts|mjs|py|svelte|css|json|webp|mp3|png|jpg|wav|txt)$/, source)
 }
 await archive('source', source)

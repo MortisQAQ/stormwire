@@ -7,7 +7,7 @@
 1. 安装 Node.js 24，运行 `npm ci`。首次跑浏览器回归可用 `npx playwright-core install chromium`。
 2. 用 `npm run dev` 打开页面。开发好友房另需已构建的 `npm start`，见 [README](README.md)。
 3. 尽量让一次提交只改变一个行为。涉及核心判定时提供能重现问题的随机种子、初始名单、按键与时间。新增赛制要覆盖 2–8 人。
-4. `npm run format` 格式化源码。`npm run verify` 执行主要校验。修改模型、材质或投影时还需 `npm run bake`、重新构建和 `npm run test:browser -- gpu`。说明没有覆盖的设备或浏览器。
+4. `npm run format` 格式化源码。`npm run verify` 执行主要校验。修改模型、材质或投影时，按[场景美术指南](docs/ART.md)选择 `npm run bake` 或 `npm run bake -- --station`，重新构建并运行 `npm run test:browser -- station chase gpu`。说明没有覆盖的设备或浏览器。
 5. 提交源文件、必要的素材和测试。构建目录、浏览器缓存、日志、令牌、私人录音和个人资料不要放进源码包。
 
 ## 审阅要点

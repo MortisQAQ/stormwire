@@ -1,31 +1,36 @@
-/* A taller display fits touch devices and portrait browser windows.
- * Its coordinate system is independent of the cabinet projection in view.ts.
- */
+/* In portrait the two factory-cut ends frame a longer paper roll. */
+.narrow #hood {
+  display: block;
+  clip-path: inset(20% 0 63.7% 0);
+}
+.narrow #cabin {
+  clip-path: inset(67% 0 0 0);
+  mask-image: linear-gradient(black 93%, transparent 100%);
+}
+.narrow #hood {
+  mask-image: linear-gradient(transparent 20%, black 29%);
+}
 .narrow #monitor {
   width: 404px;
   height: 414px;
+  background: linear-gradient(113deg, #e6ceab, #edd8b8 41%, #ead0a6);
+  box-shadow:
+    0 0 0 3px #382218,
+    0 0 0 6px #bc8546,
+    0 0 0 11px #183734,
+    inset 0 0 24px #5d361535;
 }
-.narrow #fallback,
-.narrow #rig {
-  opacity: 1;
+.narrow #falloff {
+  background: radial-gradient(ellipse at 50% 54%, transparent 52%, #03081444 84%, #00091494 126%);
 }
-.narrow #rig {
-  mask-image: linear-gradient(transparent calc(var(--rail) - 20px), #000 var(--rail));
-}
-.narrow #fallback {
-  mask-image: linear-gradient(transparent 29%, #000 34%);
+.narrow #shaft {
+  background-size: cover;
+  background-position: 50% top;
 }
 .narrow .homecopy {
   left: 23px;
   right: 23px;
-  top: 34px;
-}
-.narrow .radar {
-  width: 233px;
-  height: 233px;
-  top: -44px;
-  right: -62px;
-  opacity: 0.4;
+  width: auto;
 }
 .narrow .eyebrow {
   font-size: 13px;

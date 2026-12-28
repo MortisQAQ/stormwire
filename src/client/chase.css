@@ -1,11 +1,10 @@
 /* Fixed cabinet coordinates. Keep the active baseline stationary, even
    when the player has to retype a word across two printed rows. */
 .heat.chase {
-  --rival: #ff9270;
   padding: 18px 35px 17px;
   display: grid;
   grid-template-rows: 39px 30px 156px 40px 62px;
-  background: linear-gradient(180deg, #18433733, transparent 36%);
+  background: linear-gradient(180deg, #aa7b4020, transparent 36%);
   transition: box-shadow 0.22s;
 }
 .chase.duel {
@@ -62,7 +61,7 @@
   color: var(--mint);
 }
 .gate-status {
-  color: #c5d8cf;
+  color: var(--copy);
   gap: 16px;
   flex: none;
 }
@@ -93,13 +92,13 @@
   height: 5px;
   border-radius: 2px;
   width: 100%;
-  background: #4e716d80;
+  background: #654b2d59;
 }
 #myline {
   display: block;
   height: 100%;
   background: var(--mint);
-  box-shadow: 0 0 11px #78ffcf50;
+  box-shadow: 0 0 11px #8359121a;
 }
 .gate,
 .beacon {
@@ -110,7 +109,7 @@
 .gate {
   height: 13px;
   width: 3px;
-  background: #92afa7;
+  background: #846845;
 }
 .gate.next {
   height: 20px;
@@ -133,10 +132,10 @@
   --lane: 0;
   margin-top: var(--lane);
   border-radius: 50%;
-  background: #e4eade;
+  background: #f4e4bd;
   height: 9px;
   width: 9px;
-  border: 1.5px solid #19312d;
+  border: 1.5px solid #443523;
   transition: left 80ms linear;
 }
 .beacon.tracked {
@@ -155,13 +154,13 @@
   width: 14px;
   height: 14px;
   background: var(--mint);
-  box-shadow: 0 0 11px #50ffda95;
+  box-shadow: 0 0 11px #155c5095;
   transition: none;
 }
 .beacon.out {
-  background: #382524;
+  background: var(--paper);
   border-color: #8e4b3b;
-  color: #ff845c;
+  color: var(--rival);
   margin-top: 0;
   width: 12px;
   height: 12px;
@@ -183,7 +182,7 @@
   mask-image: linear-gradient(transparent 0%, #000 17%, #000 82%, transparent);
 }
 .transmission-row {
-  color: #a3c2b6;
+  color: var(--copy);
   height: 1.23em;
   padding-left: 4px;
   position: relative;
@@ -193,14 +192,14 @@
   opacity: 0.47;
 }
 .transmission .focus-row {
-  color: #fff8e8;
-  text-shadow: 0 0 12px #eefed916;
+  color: var(--ink);
+  text-shadow: 0 0 12px transparent;
 }
 .transmission .current {
   text-shadow: none;
 }
 .transmission .typed {
-  color: #68bea7;
+  color: var(--correct);
 }
 .transmission .ghost::before {
   content: '';
@@ -214,7 +213,7 @@
   filter: drop-shadow(0 0 4px #fa624c88);
 }
 .telemetry {
-  color: #a1beb5;
+  color: var(--copy);
   font: 500 16px var(--mono);
   position: relative;
 }
@@ -256,10 +255,10 @@
   justify-content: center;
   align-items: center;
   gap: 4px;
-  border-top: 2px solid #65928682;
-  background: #77ad9d0d;
+  border-top: 2px solid #7161477a;
+  background: #75471708;
   min-width: 0;
-  color: #c0d1c8;
+  color: var(--copy);
   font: 500 16px/1.3 var(--mono);
   padding: 3px 5px 0;
 }
@@ -276,7 +275,7 @@
 .station.self {
   color: var(--mint);
   border-color: currentColor;
-  background: linear-gradient(#6dffcb1e, transparent);
+  background: linear-gradient(#0c44341b, transparent);
 }
 .station.self .margin,
 .station.tracked .margin,
@@ -288,8 +287,8 @@
   border-color: currentColor;
 }
 .station.out {
-  color: #876965;
-  border-color: #68413c;
+  color: var(--faded);
+  border-color: #ab775e;
   background: transparent;
 }
 .station.out .callsign {
@@ -374,108 +373,106 @@
 /* The pace dial is kept on the first screen for one-key starts. */
 .tuner {
   position: absolute;
-  right: 46px;
-  top: 44px;
-  width: 292px;
-  isolation: isolate;
-}
-.tuner .radar {
-  z-index: -1;
-  right: -28px;
-  top: -63px;
-  width: 355px;
-  height: 355px;
-  opacity: 0.3;
-  pointer-events: none;
+  right: 40px;
+  top: 37px;
+  width: 299px;
+  padding-left: 30px;
+  border-left: 1px dashed var(--line);
 }
 .dial-label {
   display: flex;
   align-items: baseline;
+  justify-content: space-between;
   gap: 12px;
-  color: #d8ebdd;
   font-size: 18px;
   font-weight: bold;
 }
 .dial-label b {
-  font: 500 15px var(--mono);
+  font: 500 16px var(--mono);
   color: var(--mint);
-  letter-spacing: 2px;
+  letter-spacing: 1px;
 }
 .pace-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 9px;
-  margin: 15px 0 12px;
+  gap: 6px;
+  margin: 16px 0;
 }
 .pace-grid button {
-  box-shadow: inset 0 0 0 1px #65998e75;
-  border-radius: 5px;
-  height: 64px;
+  border: 1px solid #59482f80;
+  border-radius: 2px;
+  height: 68px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  background: #0b2727d0;
-  color: #b6d4c8;
+  gap: 4px;
+  background: #f8eaca42;
+  color: var(--dim);
   font-size: 14px;
 }
 .pace-grid button b {
   font:
-    700 25px/1 Barlow,
+    700 26px/1 Barlow,
     sans-serif;
-  color: #e9f6de;
+  color: var(--ink);
 }
-.pace-grid button:hover {
-  background: #1a4942;
+.pace-grid button:hover:enabled {
+  color: #661d0e;
+  background: #fff2cc82;
 }
-.pace-grid button[aria-pressed='true'] {
-  color: var(--orange);
-  background: #392d19c9;
+.pace-grid button[aria-pressed='true'],
+.pace-grid button[aria-pressed='true']:hover:enabled {
+  color: #fff0ce;
+  border-color: #7a1f11;
+  background: #9b2e19;
   box-shadow:
-    inset 0 0 0 2px #ffae4d,
-    inset 0 0 25px #ff983227,
-    0 0 14px #ff9b2b12;
+    inset 0 0 0 3px #9b2e19,
+    inset 0 0 0 4px #ffe9ba8c;
 }
 .pace-grid button[aria-pressed='true'] b {
-  color: var(--orange);
+  color: inherit;
 }
 .tuner small {
-  color: #a1c2b6;
+  color: var(--dim);
   font-size: 15px;
   letter-spacing: 1px;
 }
 .narrow .tuner {
-  top: 221px;
-  left: 24px;
-  right: 24px;
+  top: 232px;
+  left: 23px;
+  right: 23px;
   width: auto;
-}
-.narrow .tuner .radar {
-  width: 234px;
-  height: 234px;
-  top: -255px;
-  right: -68px;
-  opacity: 0.4;
+  padding: 0;
+  border: none;
 }
 .narrow .homecopy {
-  top: 21px;
+  top: 16px;
 }
 .narrow .homecopy h1 {
-  font-size: 46px;
-  margin: 6px 0 7px;
+  font-size: 43px;
+  margin: 4px 0;
+}
+.narrow .orders {
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: 0.3px;
+  margin-bottom: 6px;
 }
 .narrow .homecopy .bar .btn {
-  height: 48px;
-  min-height: 48px;
+  height: 43px;
+  min-height: 43px;
 }
 .narrow .homecopy .subtitle {
-  font-size: 16px;
+  font-size: 14px;
   letter-spacing: 0;
 }
 .narrow .homecopy .subtitle i {
   margin: 0 7px;
 }
 .narrow .homecopy .bar {
-  margin-top: 15px;
+  margin-top: 12px;
+}
+.narrow .dispatch-stamp {
+  font-size: 15px;
 }
 .narrow .tuner small {
   display: none;
@@ -493,8 +490,9 @@
   gap: 6px;
 }
 .narrow .pace-grid button {
-  height: 47px;
+  height: 49px;
   font-size: 12px;
+  gap: 2px;
 }
 .narrow .pace-grid button b {
   font-size: 18px;
@@ -504,36 +502,6 @@
 }
 .narrow .baseline .textbtn {
   height: 38px;
-}
-/* A short afterglow and individual receiver lights identify a cut without
-   covering a single character. Keep a steady warning for reduced motion. */
-#ocean::after {
-  content: '';
-  position: absolute;
-  left: 51.5%;
-  top: 13.2%;
-  width: 18%;
-  height: 49%;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(#fff9daaa, #ff421a77 5%, #ff512142 19%, transparent 68%);
-  mix-blend-mode: screen;
-  opacity: 0.47;
-  animation: rescue 4.8s ease-in-out infinite;
-}
-@keyframes rescue {
-  0%,
-  100% {
-    opacity: 0.16;
-  }
-  44% {
-    opacity: 0.61;
-  }
-  73% {
-    opacity: 0.28;
-  }
-  79% {
-    opacity: 0.41;
-  }
 }
 .chase.siren .gate.next {
   box-shadow: 0 0 12px 2px var(--red);
@@ -547,7 +515,7 @@
   background: linear-gradient(90deg, #66988e88, #ff654544);
 }
 .chase.siren .gate-status b {
-  color: #ff8d60;
+  color: var(--red);
 }
 .chase.siren .gate-status b,
 .chase.siren .gate.next {
@@ -559,7 +527,7 @@
     filter: brightness(1);
   }
   50% {
-    filter: brightness(1.32);
+    filter: brightness(0.74);
   }
 }
 .chase .station.out {
@@ -570,7 +538,7 @@
 }
 @keyframes switch-off {
   0% {
-    color: #ffe3b2;
+    color: var(--red);
     box-shadow: inset 0 10px 15px #ff684866;
     border-color: #ffe296;
   }
@@ -578,7 +546,6 @@
     box-shadow: inset 0 0 0 #ff452400;
   }
 }
-.still #ocean::after,
 .still .chase .station,
 .still .chase .beacon,
 .still .chase.siren .gate-status b,
@@ -603,9 +570,7 @@
 .narrow .station .callsign {
   max-width: 100%;
 }
-.narrow .tuner .radar {
-  pointer-events: none;
-}
+
 .standings.course .row {
   gap: 10px;
 }
@@ -690,14 +655,14 @@
   position: relative;
   height: 13px;
   background:
-    linear-gradient(90deg, transparent 49.5%, #d5e9d9 49.5% 50.5%, transparent 50.5%),
-    repeating-linear-gradient(90deg, transparent 0 3.78%, #8ab9a679 3.78% 4%) -2% 50%/100% 7px no-repeat;
+    linear-gradient(90deg, transparent 49.5%, #27180b 49.5% 50.5%, transparent 50.5%),
+    repeating-linear-gradient(90deg, transparent 0 3.78%, #65543b88 3.78% 4%) -2% 50%/100% 7px no-repeat;
 }
 .duel-meter .ticks::before {
   content: '';
   position: absolute;
   inset: 4px 0;
-  background: linear-gradient(90deg, #79e9c8 0 var(--offset), #ff8e69 var(--offset) 100%);
+  background: linear-gradient(90deg, #12645a 0 var(--offset), #c04617 var(--offset) 100%);
   opacity: 0.72;
 }
 .duel-meter i {
@@ -707,8 +672,8 @@
   width: 6px;
   height: 17px;
   transform: translateX(-50%);
-  background: #f7ffdf;
-  box-shadow: 0 0 9px #f4ffac8c;
+  background: #27180b;
+  box-shadow: 0 0 9px #ffedba8c;
 }
 .narrow #stations.headtohead {
   grid-template-columns: minmax(0, 1fr) 38% minmax(0, 1fr);

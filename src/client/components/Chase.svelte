@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { berth } from '../../art/line.ts'
   import RollingText from './RollingText.svelte'
   import { accuracy, wpm, type Player, type Snapshot } from '../../core/match.ts'
   import { recoverAfter } from '../../core/chase.ts'
@@ -9,6 +10,7 @@
     s,
     p,
     race,
+    onColumn,
     wrongKey,
     modHint,
     bulletin,
@@ -16,6 +18,7 @@
     s: Snapshot
     p: Player
     race: RaceView
+    onColumn: (x: number, advance: boolean) => void
     wrongKey: string
     modHint: string
     bulletin: string
@@ -40,6 +43,7 @@
   })
   const duel = $derived(race.alive.length === 2 && !!race.rival)
   const dial = $derived(50 + Math.min(12, Math.max(-12, race.gap)) * 4)
+  const seat = $derived(s.racers.findIndex((q) => q.id === p.id))
   const stations = $derived(
     s.racers.map((q) => ({ q, self: q.id === p.id, out: q.status === 'out', gap: q.index - p.index })),
   )
@@ -128,6 +132,7 @@
     </div>
   </div>
   <RollingText
+    {onColumn}
     text={s.text}
     index={p.index}
     ghost={!ready && race.lead.index > 3 ? race.rival?.index : undefined}
@@ -146,23 +151,24 @@
     id="stations"
     class={{ headtohead: duel }}
     data-count={s.racers.length}
-    aria-label="与各台相差的字符数"
+    aria-label="与各舱相差的字符数"
   >
     {#if duel}
       <div class={['duel-meter', { trailing: race.gap < 0 }]} style:--offset={dial + '%'}>
         <div class="ticks"><i></i></div>
         <span>
           {ready
-            ? '最后两台'
+            ? '最后两舱'
             : race.gap === 0
               ? '并肩'
               : (race.gap > 0 ? '领先 ' : '落后 ') + Math.abs(race.gap) + ' 字'}
         </span>
       </div>
     {/if}
-    {#each stations as { q, self, out, gap } (q.id)}
+    {#each stations as { q, self, out, gap }, i (q.id)}
       <div
         class={['station', { self, out, tracked: !ready && q.id === race.rival?.id }]}
+        data-berth={berth(i, seat)}
         title={q.name + (q.bot ? ' · AI' : '')}
       >
         <div class="callsign">{self ? '你' : q.name}</div>

@@ -1,32 +1,45 @@
-# Stormwire · 风暴电台
+# Stormwire · 沉井八号
 
-**[浏览器直接开玩](https://mortisqaq.github.io/stormwire/)** · [下载离线玩家包](https://github.com/MortisQAQ/stormwire/releases/latest) · [自建房间服务](docs/DEPLOY.md) · [制作 MOD](docs/MODS.md)
+**[浏览器直接开玩](https://mortisqaq.github.io/stormwire/)** · [105 WPM 长局](https://mortisqaq.github.io/stormwire/?pace=105&pack=ballast) · [离线版](https://github.com/MortisQAQ/stormwire/releases/latest) · [创作 MOD](docs/MODS.md) · [场景制作](docs/ART.md)
 
-海面上升起一枚红色信号弹。你与另外七座电台抢发同一篇求救电文。先到标杆的人会让末位电台断讯，直到海上只剩一个声音。
+海底电报站进水了。八艘潜水舱共用一组应急电池，电量只够一舱上浮。自动发报机已经失灵。你必须照着纸卷，把遇险电文完整地发回海面。每到一个检查点，落后的舱就会被切断电源。
 
-Stormwire 是一款英文打字淘汰游戏。界面用简体中文，输入只需 A–Z 和空格。单人模式有 7 个明确标注的 AI 对手。好友房支持 2–8 位玩家，可以用 AI 补足空位。目前没有账户、付费功能、打字指令或公共匹配。
+![从潜水舱内看到的七盏灯、机械电报机和发报纸](docs/station.jpg)
 
-![玩家和七座电脑电台在暴风雨中竞速](docs/gameplay.jpg)
+Stormwire 是开源英文打字淘汰游戏。简体中文界面，输入只需 A–Z 和空格。单人模式有 7 个 AI 对手，好友房支持 2–8 位玩家和 AI 补位。无账户、付费功能、打字指令和公共匹配。
 
 ## 玩一局
 
 [打开游戏](https://mortisqaq.github.io/stormwire/)，按 **Enter** 和七位电脑对手开赛，或点 **好友房间** 邀请朋友。网页端无需安装。
 
-英文打字在 100 WPM 以上，可以从 [标准局 105 WPM](https://mortisqaq.github.io/stormwire/?pace=105)、[深海长局 105 WPM](https://mortisqaq.github.io/stormwire/?pace=105&pack=midwatch) 或 [深海长局 120 WPM](https://mortisqaq.github.io/stormwire/?pace=120&pack=midwatch) 开始。首页有六档预设，点“调速”可精调到 20–160 WPM。链接只为本次打开预选内置题库和配速，不会覆盖已有工坊选择。
+按你的常用速度选一局。可以试 [42 WPM 沉井日志](https://mortisqaq.github.io/stormwire/?pace=42&pack=sounding)、[105 WPM 上浮密电](https://mortisqaq.github.io/stormwire/?pace=105&pack=ballast) 或 [120 WPM 上浮密电](https://mortisqaq.github.io/stormwire/?pace=120&pack=ballast)。首页有六档预设，点“调速”可精调到 20–160 WPM。这些链接只预选本次打开时的配速和内置题库。
 
 离线游玩请下载发行版中的 `-play.zip`，解压后双击 `index.html`。离线模式不需要 Node.js、显卡加速或网络。第一次按键或点击后才会播放声音。推荐用桌面浏览器和英文键盘。
 
 | 操作 | 效果 |
 | --- | --- |
 | Enter | 单人开局、结算后重开，或在房主视角开始已就绪的比赛 |
-| A–Z 和空格 | 倒计时结束后跟随橙色光标输入。大小写等价，长按不自动连发 |
+| A–Z 和空格 | 倒计时结束后跟随高亮光标输入。大小写等价，长按不自动连发 |
 | 错键 | 直接补打，不用退格。连对 20 字恢复一格信号，耗尽三格回退至多 6 字 |
 | Esc | 单人暂停或恢复，好友房弹出离开确认，比赛继续计时 |
 | 右上角设置 | 音量、动态效果、渲染方式、已编入版本的本地扩展 |
 
-默认 **长波追逐** 使用「风暴求救」中的一篇 629–667 字符的英文电文。到题库工坊选「深海长局」可换成 898–1075 字符的八篇新故事。首页会按当前配速估算打完一篇的时间。领跑者每过一根金色标杆，场上就从 **8 → 6 → 4 → 2 → 1** 逐步减员。中间不用停，领先距离和失误都会保留。进度相同先看总失误，再比较到达时间和座位顺序。只剩一位在线玩家时直接获胜，全员挂机则可能没有冠军。
+每局 **长波追逐** 只用一篇电文。领跑者抵达红旗时，场上依次从 **8 → 6 → 4 → 2 → 1** 减员。一直打，领先距离和失误都会保留。进度相同先看总失误，再比较到达时间和座位顺序。只剩一位在线玩家时直接获胜，全员挂机则可能没有冠军。
 
-绿色菱形代表你，橙色三角指向要追上或守住的对手。掉到危险区时它会标出最后一个安全席位。底部的 +5 表示对方多打了 5 字。决赛用放大刻度显示两人的差距。想玩短句可以去工坊选「短波速练」。更多细节见[长波追逐的机制与实测](docs/CHASE.md)。
+![发报途中，纸上显示领先差距，舱外灯光反映断电风险](docs/gameplay.jpg)
+
+- 绿色菱形代表你。纸上红色三角标记追逐目标的下一个字。舱窗里同一个对手的灯下有一枚小三角。落到危险区时，目标切换到最后一个安全席位。
+- 下方 +5 表示对方比你多打 5 字。红灯表示落入淘汰区。断电时，声响来自那艘舱所在的方向。仅剩两舱时会出现决赛刻度尺。
+- 右侧辉光管显示尚有电力的舱数，左侧指针显示你的 WPM。读字时镜头锁定。可以在舱内设置中减少动效或使用低功耗模式。
+
+| 题库 | ID | 每局英文字符数 | 100 WPM 用时估算 |
+| --- | --- | ---: | ---: |
+| 沉井日志 · 新安装默认 | `sounding` | 630–662 | 76–79 秒 |
+| 上浮密电 | `ballast` | 929–995 | 111–119 秒 |
+| 风暴求救 | `distress` | 629–667 | 75–80 秒 |
+| 深海长局 | `midwatch` | 898–1075 | 108–129 秒 |
+
+每套长局题库有八篇英文原稿。表中按全程无错键估算。旧存档会保留题库选择，首页的“题库工坊”也提供短句赛和自制规则。更多细节见[长波追逐的机制与实测](docs/CHASE.md)。
 
 速度以每 5 个正确字符计 1 词，含空格和规则要求重打的字符。WPM 使用实际打字阶段经过的时间，开头最少按 0.75 秒计算。准确率为正确按键数占有效按键数的比例。
 
@@ -71,13 +84,13 @@ npm start
 
 - `npm run dev` 启动 Vite 与 Svelte 热更新。开发单人模式只需要这一步。开发联机时另开终端运行已构建的 `npm start`，Vite 会把 `/wire` 转给本机 4317 端口。修改服务器或共享规则后重建并重启服务器。
 - `npm run check` 做严格类型检查和 Svelte 诊断。`npm test` 运行规则、模拟及扩展测试。
-- `npm run balance:chase -- 250` 在每个速度、难度和失误组合下跑 250 局可复现的长文模拟。短局用 `npm run balance -- 200`。
+- `npm run balance:chase -- 250 ballast` 在每个速度、难度和失误组合下跑 250 局可复现的长文模拟。短局用 `npm run balance -- 200`。
 - `npm run test:rooms` 对构建产物运行 8 个 WebSocket 客户端，使用临时本机端口。
 - `npx playwright-core install chromium` 安装测试浏览器。也可以使用 `PW_EXECUTABLE_PATH` 指定已有的兼容 Chromium 可执行文件。
 - `npm run test:browser` 验证离线版、题库、两个独立浏览器上下文联机和多尺寸布局。`npm run test:browser -- gpu` 单独检测 WebGL 2 和画质切换。`npm run test:browser -- realtime` 按真实时间跑一局约 108 WPM 的比赛。可将 `PW_ARTIFACT_DIR` 设为截图输出目录。
 - `npm run build:pages` 生成独立网页目录 `.tmp/pages`。默认支持单人模式和题库工坊。要连接自建的 WSS 服务，请按[部署说明](docs/DEPLOY.md)设置 `STORMWIRE_ROOM_URL`。
 - `npm run verify` 串行执行主要检查。可选的实时渲染检查独立运行。`npm run release` 构建并输出玩家包和源码包。
-- `npm run bake` 只在修改 3D 机柜后需要，用 Playwright 在 WebGL 2 中重渲染低功耗图。仓库已附预渲染图。
+- 仓库附带所有预渲染图。修改 Three.js 潜水舱后运行 `npm run bake`，修改 Blender 机柜后运行 `npm run bake -- --station`。工具依赖和分层方式见[美术指南](docs/ART.md)。
 
 ## 开源协作
 

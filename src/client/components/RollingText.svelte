@@ -1,7 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { carriageX } from '../../art/optics.ts'
   import { wrapRows } from '../course.ts'
-  let { text, index, ghost }: { text: string; index: number; ghost?: number } = $props()
+  let {
+    text,
+    index,
+    ghost,
+    onColumn,
+  }: { text: string; index: number; ghost?: number; onColumn: (x: number, advance: boolean) => void } =
+    $props()
   let box: HTMLDivElement
   let width = $state(37)
   onMount(() => {
@@ -19,6 +26,17 @@
     ),
   )
   const visible = $derived([lines[active - 1], lines[active], lines[active + 1], lines[active + 2]])
+  // The guide rides on the rail beneath the paper, never inside the line.
+  let highRow = 0,
+    lastWidth = 0
+  $effect(() => {
+    const column = index - (lines[active]?.start ?? index)
+    // Reflow, a correction or a second crossing of the same row are silent.
+    const advance = width === lastWidth && active > highRow
+    highRow = width === lastWidth ? Math.max(highRow, active) : active
+    lastWidth = width
+    onColumn(carriageX(column, width), advance)
+  })
 </script>
 
 <div id="phrase" class="transmission" role="group" aria-label={text} bind:this={box}>

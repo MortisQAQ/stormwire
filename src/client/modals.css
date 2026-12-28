@@ -1,36 +1,74 @@
 @import './play.css';
 dialog {
-  --subtle: #153434;
+  --mint: #f3c487;
+  --orange: #ffc27e;
+  --ink: #fff5dc;
+  --line: #dbcca33b;
+  --dim: #b3c5b4;
   max-width: min(530px, calc(100vw - 30px));
   width: 100%;
   max-height: 90dvh;
   overflow: auto;
   font-size: 16px;
   color: var(--ink);
-  background: radial-gradient(ellipse at top left, #163233, #0a1c1e 75%);
-  border: 1px solid #609084;
-  border-radius: 14px;
+  background:
+    repeating-linear-gradient(175deg, #172b290c 0px 1px, transparent 1.5px 3px),
+    radial-gradient(ellipse at 18% 4%, #284442, #142d2f 51%, #091f24 95%);
+  border: 2px solid #14201f;
+  border-radius: 9px;
   box-shadow:
-    0 0 0 5px #0f1b1c,
-    0 0 0 7px #5a6b64,
-    0 35px 140px #0009;
+    inset 0 1px 8px #0009,
+    0 0 0 1px #d6a566,
+    0 2px 0 3px #624127,
+    0 0 0 5px #131f1d,
+    0 -2px 0 6px #95aba1,
+    0 5px 0 7px #031215,
+    0 18px 68px #000c;
   padding: 0;
   scrollbar-color: #749b90 #182727;
   user-select: text;
 }
 dialog::backdrop {
-  background: #010d14ad;
-  backdrop-filter: blur(5px);
+  background: #04131892;
+  backdrop-filter: blur(3px);
 }
 .modalTop {
   display: flex;
   align-items: center;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid #d8a76080;
+  background: linear-gradient(175deg, #264842, #113134 60%, #0d2428);
+  box-shadow:
+    inset 0 2px #c4e9dd50,
+    0 2px 2px #001614c2;
   justify-content: space-between;
   padding: 19px 25px 17px 29px;
 }
+.modalTop::after {
+  content: 'SW \2219 08';
+  order: 1;
+  color: #edc386;
+  font: 500 12px var(--mono);
+  letter-spacing: 3px;
+  background: linear-gradient(#482918db, #1e1914);
+  border: 1px solid #a57d52;
+  border-radius: 3px;
+  box-shadow:
+    0 2px 2px #001618,
+    inset 0 0 0 2px #190a06a6;
+  margin: 0 14px 0 auto;
+  padding: 4px 7px 4px 10px;
+}
+.modalTop button {
+  order: 2;
+}
+@media (max-width: 395px) {
+  .modalTop::after {
+    display: none;
+  }
+}
 .modalTop h2 {
   font-size: 22px;
+  text-shadow: 0 2px #061b1b;
   display: flex;
   align-items: center;
   gap: 11px;
@@ -60,7 +98,7 @@ dialog::backdrop {
   line-height: 1.7;
 }
 .modalBody p {
-  color: #bdd2c7;
+  color: #cbdad0;
   font-size: 15px;
   margin: 0 0 17px;
 }
@@ -82,6 +120,24 @@ dialog::backdrop {
   min-height: 45px;
   padding: 0 18px;
   min-width: 100px;
+  border-color: #b8bf997f;
+  border-radius: 3px;
+  color: var(--ink);
+  background: #1e413f;
+}
+.modalBody .btn.primary {
+  color: #20231d;
+  border-color: #ffd595;
+  background: linear-gradient(175deg, #f7d39c, #ddaa67);
+  box-shadow:
+    inset 0 0 0 3px #fff3,
+    inset 0 0 0 4px #72471e7d,
+    0 3px #76522b,
+    0 4px 5px #0006;
+}
+.modalBody .btn.primary:enabled:hover {
+  color: #281608;
+  background: linear-gradient(175deg, #ffe9bf, #e6b06e);
 }
 .modalBody .btn.stretch {
   width: 100%;
@@ -199,12 +255,12 @@ input[type='checkbox'] {
   margin-bottom: 11px;
   padding: 14px 17px;
   font-size: 16px;
-  border-radius: 7px;
+  border-radius: 4px;
   background: #b8fff205;
 }
 .choice.selected {
   border-color: var(--mint);
-  background: #7cf2c80c;
+  background: #ffb8600c;
   color: var(--mint);
 }
 .choice:hover,
@@ -225,7 +281,7 @@ input[type='checkbox'] {
   border: 1px solid var(--line);
   padding: 5px 10px 5px 0;
   margin-bottom: 10px;
-  border-radius: 7px;
+  border-radius: 4px;
 }
 .pack .use {
   min-width: 0;
@@ -266,8 +322,8 @@ input[type='checkbox'] {
   border: 1px solid var(--dim);
 }
 .pack.selected {
-  border-color: #6dceb6;
-  background: #67d6bc0a;
+  border-color: var(--mint);
+  background: #ffb8600d;
 }
 .pack.selected strong {
   color: var(--mint);
@@ -356,7 +412,7 @@ input[type='checkbox'] {
   left: 50%;
   transform: translateX(-50%);
   padding: 12px 24px;
-  border-radius: 7px;
+  border-radius: 4px;
   font-size: 15px;
   background: #06191ef5;
   color: var(--ink);
@@ -407,15 +463,6 @@ input[type='checkbox'] {
     font-size: 19px;
   }
 }
-.narrow #monitor {
-  border: 3px solid #081414;
-  box-shadow:
-    0 0 0 7px #1c2a2d,
-    0 0 0 10px #6a7b76,
-    0 0 0 20px #253336,
-    0 28px 54px 12px #02090dd9;
-}
-
 .rulefields {
   display: grid;
   grid-template-columns: 1fr 1fr 0.84fr;

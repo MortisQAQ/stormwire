@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Radar from './Radar.svelte'
   import { icon } from '../icons.ts'
   import { totalRounds, rulesFor, ruleSummary } from '../../core/rules.ts'
   import { difficulties, levels, type Difficulty } from '../../core/bots.ts'
@@ -20,18 +19,24 @@
 </script>
 
 <div class="homecopy">
-  <div class="eyebrow">TYPING ROYALE</div>
-  <h1>打字大逃杀</h1>
+  <div class="eyebrow">打字大逃杀 <span>STATION 08</span></div>
+  <div class="home-title">
+    <h1>沉井八号</h1>
+    <span class="dispatch-stamp">急电</span>
+  </div>
+  <p class="orders">
+    海底电报站进水，电池只够一舱上浮。<br />照稿发报，落后的舱会被<strong>依次断电</strong>。
+  </p>
   <p class="subtitle">
     {#if rules.format === 'chase'}
-      <b>8</b> 台追逐<i>/</i>英文约 {lengths.average} 字<i>/</i>领先累积
+      <b>8</b> 舱争夺<i>/</i>英文约 {lengths.average} 字<i>/</i>领先累积
     {:else}
-      <b>8</b> 座电台<i>/</i><b>{totalRounds(rules.format, 8)}</b> 轮淘汰<i>/</i>仅限英文
+      <b>8</b> 个舱位<i>/</i><b>{totalRounds(rules.format, 8)}</b> 轮淘汰<i>/</i>仅限英文
     {/if}
   </p>
   <div class="bar">
     <button class="btn primary" data-go="solo" onclick={() => go('solo')}>
-      {@html icon('play')}单人开局 <kbd>Enter</kbd>
+      {@html icon('play')}开始发报 <kbd>Enter</kbd>
     </button>
     <button class="btn" data-go="friends" onclick={() => go('friends')}>
       {@html icon('group')}好友房间
@@ -39,7 +44,6 @@
   </div>
 </div>
 <div class="tuner">
-  <Radar />
   <div class="dial-label">
     <span>对手配速</span>
     <b>{rules.format === 'chase' ? pace + ' WPM' : '难度'}</b>

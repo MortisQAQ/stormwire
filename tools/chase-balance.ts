@@ -2,13 +2,16 @@
  * are excluded from proximity counts to avoid giving credit for a tied start.
  */
 import source from '../src/packs/distress.json'
+import sounding from '../src/packs/sounding.json'
+import ballast from '../src/packs/ballast.json'
 import midwatch from '../src/packs/midwatch.json'
 import { parsePack, randomSource } from '../src/core/pack.ts'
 import { Match, makeRoster, type Difficulty } from '../src/core/match.ts'
 import { levels } from '../src/core/bots.ts'
-const packId = process.argv[3] ?? source.id
-const selected = [source, midwatch].find((entry) => entry.id === packId)
-if (!selected) throw Error('Choose distress or midwatch')
+const packs = [sounding, ballast, source, midwatch]
+const packId = process.argv[3] ?? sounding.id
+const selected = packs.find((entry) => entry.id === packId)
+if (!selected) throw Error('Choose ' + packs.map((p) => p.id).join(', '))
 const pack = parsePack(selected)
 console.log('Campaign:', pack.id)
 const trials = Number(process.argv[2] || 80)

@@ -1,9 +1,11 @@
+import rescue from '../../assets/rescue.mp3'
+import mechanism from '../../assets/mechanism.mp3'
 import breaker from '../../assets/breaker.wav'
 import relays from '../../assets/switches.wav'
 import surge from '../../assets/surge.mp3'
 import score from '../../assets/nightwatch.mp3'
 import keyboard from '../../assets/keybed.wav'
-import weather from '../../assets/weather.mp3'
+import interior from '../../assets/bell.mp3'
 
 /** Three independently mixed buses. Sample offsets are in seconds, not frames.
  * The first user gesture enables Web Audio. The game still works with audio blocked.
@@ -13,9 +15,12 @@ export class RadioAudio {
   private output?: GainNode
   private bed?: GainNode
   private duckUntil = 0
-  private rain?: GainNode
+  private cabin?: GainNode
   private music?: GainNode
   private action?: GainNode
+  private answer?: AudioBuffer
+  private relief?: AudioBufferSourceNode | false
+  private mechanics?: AudioBuffer
   private breaker?: AudioBuffer
   private relays?: AudioBuffer
   private pressure = 0
@@ -25,15 +30,15 @@ export class RadioAudio {
   private previous = -1
   private muted = false
   private level = 0.68
-  private wind = 0.44
+  private ambience = 0.44
   private score = 0.36
   private playing = false
   private finalHeat = false
   private closed = false
-  set(muted: boolean, level: number, wind: number, music: number, closed = document.hidden) {
+  set(muted: boolean, level: number, ambience: number, music: number, closed = document.hidden) {
     this.muted = muted
     this.level = level
-    this.wind = wind
+    this.ambience = ambience
     this.score = music
     this.closed = closed
     const t = this.ctx?.currentTime || 0
@@ -70,7 +75,11 @@ export class RadioAudio {
     const weight = 0.52 + this.pressure * 0.6 + (this.finalHeat ? 0.16 : 0)
     this.music?.gain.setTargetAtTime(this.playing ? 0 : this.score * 0.68, t, 0.38)
     this.action?.gain.setTargetAtTime(this.playing ? this.score * weight : 0, t, 0.23)
-    this.rain?.gain.setTargetAtTime(this.wind * (this.playing ? 6.4 : 8), t, 0.24)
+    this.cabin?.gain.setTargetAtTime(
+      this.ambience * (this.relief ? 1.2 : this.playing ? 4.45 : 5.4),
+      t,
+      this.relief ? 0.83 : 0.24,
+    )
   }
   unlock() {
     if (this.muted || this.closed || !window.AudioContext) return
@@ -114,11 +123,17 @@ export class RadioAudio {
       void decode(breaker)
         .then((b) => (this.breaker = b))
         .catch(() => {})
+      void decode(rescue)
+        .then((b) => (this.answer = b))
+        .catch(() => {})
+      void decode(mechanism)
+        .then((b) => (this.mechanics = b))
+        .catch(() => {})
       void decode(relays)
         .then((b) => (this.relays = b))
         .catch(() => {})
       this.action = loop(surge)
-      this.rain = loop(weather)
+      this.cabin = loop(interior)
       // Start just before the first audible swell. The full track plays on
       // subsequent loops, including its quieter interlude.
       this.music = loop(score, 7.8)
@@ -226,7 +241,31 @@ export class RadioAudio {
     }
     output.connect(volume).connect(this.output)
     src.start(ctx.currentTime + delay, start, length ?? clip.duration - start)
-    return true
+    return src
+  }
+  resetEnd() {
+    if (this.relief) this.relief.stop()
+    this.relief = undefined
+    this.mix()
+  }
+  carriage() {
+    if ((this.ctx?.currentTime ?? 0) < this.duckUntil) return
+    this.sample(this.mechanics, 0.22, 0.42, 0, 1.09 + Math.random() * 0.11, 0, 0.9)
+  }
+  vent(surfacing = false) {
+    this.sample(
+      this.mechanics,
+      surfacing ? 0.42 : 0.29,
+      0.46,
+      surfacing ? 0.21 : 0.41,
+      surfacing ? 0.86 : 1,
+      0.9,
+      1.6,
+    )
+    if (surfacing) {
+      this.relief = this.sample(this.answer, 0.65, 0, 0.68)
+      this.mix()
+    }
   }
   rival(pan: number, distance: number) {
     if ((this.ctx?.currentTime ?? 0) < this.duckUntil) return
@@ -262,7 +301,7 @@ export class RadioAudio {
     const ctx = this.ctx
     if (!ctx || this.muted || this.closed) return
     // Clear a brief window for both reports. The local keyboard still
-    // responds through the cut, and the weather and score return gradually.
+    // responds through the cut, and the pump and score return gradually.
     if (this.bed) {
       const t = ctx.currentTime
       const gain = this.bed.gain

@@ -7,6 +7,7 @@
     s,
     p,
     online,
+    surfaced,
     host,
     mode,
     go,
@@ -14,6 +15,7 @@
     s: Snapshot
     p: Player
     online: boolean
+    surfaced: boolean
     host: boolean
     mode: ReturnType<typeof screenFor>
     go: Actions['go']
@@ -62,7 +64,7 @@
     <div id="wait">
       {s.phase === 'break'
         ? '下一轮将在 ' + Math.ceil(left / 1000) + ' 秒后开始'
-        : '等待其他电台 · ' + asClock(left)}
+        : '等待其他舱位 · ' + asClock(left)}
     </div>
   </div>
 {:else if mode === 'watch'}
@@ -101,19 +103,23 @@
 {:else}
   <div class="result">
     <div class="endcopy">
-      <div class={['eyebrow', { red: !win }]}>{win ? 'LAST STATION' : 'SIGNAL LOST'}</div>
+      <div class={['eyebrow', { red: !win }]}>
+        {win ? (surfaced ? 'SIGNAL ANSWERED' : 'ASCENT CLEARED') : 'POWER CUT'}
+      </div>
       <h2>
         {win
-          ? '守住了最后的频段'
+          ? surfaced
+            ? '救援船已抵达'
+            : '你的舱正在上浮'
           : s.gates && p.place === 2 && p.cut && p.cut.gap > 0 && p.cut.gap <= 10
             ? '只差 ' + p.cut.gap + ' 字夺冠'
-            : '你的电台已断讯'}
+            : '你的舱已断讯'}
       </h2>
       <p>
         <b>第 {p.place} 名</b>　{s.gates
           ? p.index + ' / ' + s.text.length + ' 字 · ' + (margin || note)
           : win
-            ? '最后一座在线电台'
+            ? '上浮电路已接通'
             : note}
       </p>
       {@render metrics()}
@@ -138,7 +144,7 @@
       <div class="boardtitle">
         {still ? (online ? '实时战况' : '出局时战况') : s.winner ? '本局排名' : '全员断讯'}<small>
           {s.gates ? 'STAGE' : 'ROUND'}
-          {two(s.round)}
+          {two(still && !online && p.outAt ? p.outAt : s.round)}
         </small>
       </div>
       {#each ranking(s) as q, i (q.id)}

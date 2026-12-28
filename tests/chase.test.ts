@@ -6,6 +6,8 @@ import { applyChaseKey, courseGates, recoverAfter, rewindCap } from '../src/core
 import { RaceSignals } from '../src/client/signals.ts'
 import { passageLengths, raceView, wrapRows } from '../src/client/course.ts'
 import { echo, initialState, PlaySession, type PresentationEvent } from '../src/client/session.ts'
+import sounding from '../src/packs/sounding.json'
+import ballast from '../src/packs/ballast.json'
 import distress from '../src/packs/distress.json'
 import midwatch from '../src/packs/midwatch.json'
 import { isPace, presetFor, levels } from '../src/core/bots.ts'
@@ -29,11 +31,13 @@ test('the two distances use identical rules and display actual character counts'
 })
 
 test('the shipped campaigns support every roster and fit the public pack limits', () => {
-  for (const pack of [campaign, parsePack(midwatch)]) {
+  const packs = [campaign, ...[midwatch, sounding, ballast].map((p) => parsePack(p))]
+  for (const pack of packs) {
+    assert.deepEqual(pack.rules, campaign.rules)
     assert.deepEqual(parsePackFile(JSON.stringify(pack)), pack)
     assert.ok(pack.lines.length >= 8)
   }
-  for (const line of [...campaign.lines, ...midwatch.lines]) {
+  for (const line of packs.flatMap((p) => p.lines)) {
     for (const width of [22, 37]) {
       const rows = wrapRows(line, width)
       assert.equal(rows.map((l) => l.text).join(''), line)

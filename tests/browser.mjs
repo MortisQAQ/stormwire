@@ -81,6 +81,14 @@ function monitorInput() {
   window.keys = []
   window.clips = []
   window.samples = []
+  window.arrivals = 0
+  window.silenced = 0
+  const stop = AudioBufferSourceNode.prototype.stop
+  AudioBufferSourceNode.prototype.stop = function (...args) {
+    if (Math.abs((this.buffer?.duration ?? 0) - 6.02) < 0.03) window.silenced++
+    return stop.apply(this, args)
+  }
+  window.mechanisms = []
   window.breakers = []
   const start = AudioBufferSourceNode.prototype.start
   AudioBufferSourceNode.prototype.start = function (...args) {
@@ -89,6 +97,8 @@ function monitorInput() {
       if (Math.abs(duration - 1.54) < 0.01 && this.playbackRate.value >= 0.975)
         window.samples.push(args[1])
       if (Math.abs(duration - 1.717) < 0.01) window.breakers.push(args[0])
+      if (Math.abs(duration - 2.5) < 0.02) window.mechanisms.push(args[1])
+      if (Math.abs(duration - 6.02) < 0.03) window.arrivals++
       if (this.loop) window.clips.push(duration)
     }
     return start.apply(this, args)
@@ -226,7 +236,13 @@ async function chase() {
     await p.keyboard.type(text[i])
     assert.equal(await count(p), i + 1)
     await shot(p, 'cut-' + n)
+    await p.waitForFunction(
+      (count) => Number(document.querySelector('#ocean').dataset.bells) === count,
+      7 - 2 * n,
+    )
+    await expectTrack(p)
     if (n === 3) {
+      await p.waitForSelector('#vista.duel')
       await p.setViewportSize({ width: 320, height: 640 })
       await p.waitForTimeout(160)
       assert.equal(await p.locator('.headtohead .station:visible').count(), 2)
@@ -239,18 +255,31 @@ async function chase() {
   await p.waitForSelector('.result')
   assert.match(await p.locator('.row.self').innerText(), /冠军/)
   await p.waitForTimeout(350)
+  await p.waitForSelector('#vista[data-outcome=rise] #ocean[data-bells="0"]')
   await shot(p, 'chase-finish')
+  await p.waitForSelector('#vista[data-surface]', { timeout: 6500 })
+  assert.match(await p.locator('.endcopy h2').innerText(), /救援船/)
+  await shot(p, 'rescue')
   const measured = await p.evaluate(() => ({
+    arrivals: window.arrivals,
+    mechanics: window.mechanisms,
     count: window.samples.length,
     loops: window.clips.length,
     dropouts: window.breakers,
     keys: window.keys.sort((a, b) => a - b),
   }))
   assert.equal(measured.dropouts.length, 7)
+  assert.equal(measured.arrivals, 1)
   assert.equal(measured.loops, 3)
+  assert.equal(measured.mechanics.filter((t) => t === 0.9).length, 4)
+  assert.ok(measured.mechanics.filter((t) => t === 0).length > 3)
   assert.ok(measured.count >= text.length)
   assert.equal(await p.locator('.standings .row').count(), 8)
   assert.equal(connections.length, initialCount)
+  await pressEnter(p)
+  await p.waitForSelector('#vista:not([data-surface]) #ocean[data-bells="7"]')
+  assert.equal(await p.evaluate(() => window.silenced), 1, 'restarting kept the rescue sounds')
+  await p.waitForSelector('.chase')
   console.log('Long course verified, including recovery, rollover, pause and all seven reports.', {
     characters: text.length,
     median: measured.keys[Math.floor(measured.keys.length * 0.5)],
@@ -270,7 +299,7 @@ async function paceLink() {
     )
   })
   assert.match(await p.locator('.dial-label').innerText(), /112 WPM/)
-  assert.match(await p.locator('[data-go=packs]').innerText(), /风暴求救/)
+  assert.match(await p.locator('[data-go=packs]').innerText(), /沉井日志/)
   await action(p, 'sound')
   assert.match(await p.locator('.dial-label').innerText(), /112 WPM/)
   await pressEnter(p)
@@ -432,7 +461,7 @@ async function offline() {
     await page.keyboard.type(line.slice(12), { delay: 24 })
     total += line.length
   }
-  assert.match(await page.locator('.endcopy h2').innerText(), /守住/)
+  assert.match(await page.locator('.endcopy h2').innerText(), /正在上浮|救援船/)
   assert.match(await page.locator('.row.self').innerText(), /冠军/)
   await page.waitForTimeout(400)
   await shot(page, 'victory')
@@ -449,7 +478,7 @@ async function offline() {
     median: sound.keys[Math.floor(sound.keys.length * 0.5)],
     p95: sound.keys[Math.floor(sound.keys.length * 0.95)],
   })
-  assert.equal(sound.clips.length, 3, 'weather, menu and race scores loop independently')
+  assert.equal(sound.clips.length, 3, 'ambience, menu and race scores loop independently')
   assert.ok(sound.samples >= total - 3, 'mechanical samples must actually be used')
   await pressEnter(page)
   const again = await live(page)
@@ -467,6 +496,7 @@ async function offline() {
 
 async function workshop() {
   const page = await tab()
+  const defaultPack = await page.locator('[data-go=packs]').innerText()
   await action(page, 'settings')
   await page.locator('#music').fill('19')
   await page.locator('#reduced').check()
@@ -536,7 +566,7 @@ async function workshop() {
   await action(page, 'confirm')
   assert.equal(await page.locator('.pack').count(), included + 1)
   await escape(page)
-  assert.match(await page.locator('[data-go="packs"]').innerText(), /风暴求救/)
+  assert.equal(await page.locator('[data-go="packs"]').innerText(), defaultPack)
   console.log('Workshop import, export, fork, editor, persistence, enforcement and removal passed')
   await page.close()
 }
@@ -555,7 +585,7 @@ async function friends() {
       })
     })
     await action(a, 'packs')
-    await a.locator('[data-go=choose][data-id=midwatch]').click()
+    await a.locator('[data-go=choose][data-id=ballast]').click()
     await action(a, 'friends')
     assert.ok(
       await a.evaluate(() =>
@@ -606,7 +636,7 @@ async function friends() {
     await a.waitForFunction(
       () => document.querySelector('.station:not(.self) .margin')?.textContent === '+4',
     )
-    assert.ok(lineA.length >= 850 && lineA.length <= 1100)
+    assert.ok(lineA.length >= 929 && lineA.length <= 995)
     await a.keyboard.type(lineA, { delay: 32 })
     await Promise.all([a.waitForSelector('.result'), b.waitForSelector('.result')])
     assert.match(await a.locator('.row.self').innerText(), /冠军/)
@@ -818,21 +848,227 @@ async function realtime() {
   await p.close()
 }
 
+// The paper is DOM, the carriage is a baked moving part, and the window
+// contains independently simulated bells. Their frames must share a fixed lens.
+async function fixedView(p) {
+  const geometry = () =>
+    p.evaluate(() =>
+      ['#monitor', '#cabin', '#meters', '#plungers', '#shaft', '#ocean', '#rig'].map((selector) => {
+        const node = document.querySelector(selector)
+        const r = node.getBoundingClientRect()
+        return [r.x, r.y, r.width, r.height, getComputedStyle(node).transform]
+      }),
+    )
+  const before = await geometry()
+  const { width, height } = p.viewportSize()
+  const move = async () => {
+    for (const [x, y] of [
+      [1, 1],
+      [width - 2, height - 2],
+      [1, height - 2],
+      [width - 2, 1],
+    ]) {
+      await p.mouse.move(x, y)
+      await p.waitForTimeout(116)
+      assert.deepEqual(await geometry(), before, 'pointer changed the optical frame')
+    }
+  }
+  await move()
+  return async () => {
+    await p.waitForTimeout(450)
+    assert.deepEqual(await geometry(), before, 'starting a race moved the paper or camera')
+    await move()
+  }
+}
+
+// The pose used for the lamp and the tracked rival printed on the slip
+// share a berth. Renderers sample the model at different frame rates.
+async function expectTrack(p) {
+  await p.waitForFunction(
+    () => {
+      const target = document.querySelector('.station.tracked:not(.out)')
+      const ocean = document.querySelector('#ocean')
+      const berth = target?.dataset.berth
+      return Number(berth) >= 0 && ocean?.dataset.track === berth
+    },
+    null,
+    { timeout: 4000 },
+  )
+}
+
+// Preserve actual keyboard position through the desktop/portrait breakpoints.
+async function porthole() {
+  const link = new URL(game)
+  link.searchParams.set('pack', 'ballast')
+  link.searchParams.set('pace', '20')
+  const p = await tab(link.href, { width: 1366, height: 768 }, () => {
+    localStorage.setItem('stormwire:v1', JSON.stringify({ quality: 0.65, muted: true }))
+    window.rings = 0
+    const draw = CanvasRenderingContext2D.prototype.drawImage
+    CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
+      if (this.canvas.id === 'meters' && args.length === 8 && args[5] < -120) window.rings++
+      return draw.call(this, image, ...args)
+    }
+  })
+  const sizes = [
+    [320, 640],
+    [768, 1024],
+    [704, 570],
+    [705, 570],
+    [820, 800],
+    [819, 800],
+    [1920, 820],
+    [1366, 768],
+  ]
+  async function resize(width, height) {
+    await p.setViewportSize({ width, height })
+    await p.evaluate(
+      () =>
+        new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    )
+    const issues = await p.evaluate(() => {
+      const bad = []
+      const paper = document.querySelector('#monitor').getBoundingClientRect()
+      for (const node of document.querySelectorAll(
+        '#monitor button,#phrase,.focus-row .current,#typed',
+      )) {
+        const r = node.getBoundingClientRect()
+        if (!r.width || !r.height) continue
+        if (
+          r.left < Math.max(0, paper.left) - 1 ||
+          r.top < Math.max(0, paper.top) - 1 ||
+          r.right > Math.min(innerWidth, paper.right) + 1 ||
+          r.bottom > Math.min(innerHeight, paper.bottom) + 1
+        )
+          bad.push(node.id || node.textContent.slice(0, 18))
+        if (
+          node.matches('button:not(:disabled)') &&
+          !node.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+        )
+          bad.push('covered ' + node.textContent)
+      }
+      return bad
+    })
+    assert.deepEqual(issues, [], width + 'x' + height + ' paper or control overflow')
+  }
+  for (const size of sizes) await resize(...size)
+  await action(p, 'settings')
+  await escape(p)
+  await pressEnter(p)
+  const line = await live(p)
+  let pos = 0
+  for (const size of sizes) {
+    await resize(...size)
+    const caret = p.locator('.focus-row .char.current')
+    assert.equal(await caret.textContent(), line[pos])
+    const input = line.slice(pos, pos + 13)
+    await p.keyboard.type(input)
+    pos += input.length
+    assert.equal(await count(p), pos)
+    assert.equal(await caret.textContent(), line[pos])
+  }
+  // Force a complete normal-width line so a resize alone cannot satisfy this check.
+  const n = await p.evaluate(() => window.rings)
+  await p.keyboard.type(line.slice(pos, pos + 40), { delay: 19 })
+  await p.waitForFunction((n) => window.rings > n, n, { timeout: 3000 })
+  assert.equal(await count(p), pos + 40)
+  await shot(p, 'porthole')
+  await p.close()
+  console.log(
+    'Keyboard across eight viewport sizes, paper, controls and animated end-of-line bell verified',
+  )
+}
+
+async function station() {
+  const link = new URL(game)
+  link.searchParams.set('pack', 'ballast')
+  link.searchParams.set('pace', '105')
+  const page = await tab(link.href, { width: 1440, height: 810 }, () => {
+    localStorage.setItem('stormwire:v1', JSON.stringify({ quality: 0.65, reduced: false, muted: true }))
+  })
+  assert.match(await page.locator('.subtitle').innerText(), /963 字/)
+  assert.match(await page.locator('h1').innerText(), /沉井八号/)
+  await page.waitForSelector('#ocean[data-bells="7"]')
+  const onCourse = await fixedView(page)
+  const frame = () => page.evaluate(() => document.querySelector('#bubbles').toDataURL())
+  const glass = await frame()
+  await page.waitForTimeout(330)
+  assert.ok((await frame()) !== glass, 'no visible motion on the observation port')
+  await pressEnter(page)
+  await onCourse()
+  const line = await live(page)
+  assert.ok(line.length >= 929 && line.length <= 995)
+  const bed = () => page.evaluate(() => document.querySelector('#plungers').toDataURL())
+  const carriage = await bed()
+  await page.keyboard.type(line.slice(0, 11), { delay: 55 })
+  await page.waitForTimeout(300)
+  assert.equal(await count(page), 11)
+  await expectTrack(page)
+  assert.ok((await bed()) !== carriage, 'carriage failed to follow the line')
+  await escape(page)
+  await page.waitForTimeout(160)
+  const stopped = await frame()
+  await page.waitForTimeout(360)
+  assert.ok((await frame()) === stopped, 'the ocean moved while solo was paused')
+  await page.locator('#modal [data-go=exit]').click()
+  await action(page, 'settings')
+  await page.locator('#reduced').check()
+  await escape(page)
+  await page.waitForTimeout(175)
+  const calm = await frame()
+  await page.waitForTimeout(370)
+  assert.ok((await frame()) === calm, 'reduced motion did not freeze the glass')
+  await page.close()
+  console.log(
+    'Locked view, submerged background, long dispatch, carriage, pause and reduced motion verified',
+  )
+}
+
 async function gpu() {
   const page = await tab(game, { width: 840, height: 500 }, () => {
     localStorage.setItem('stormwire:v1', JSON.stringify({ quality: 2, reduced: true }))
   })
   await page.waitForSelector('body.online-gpu')
   await page.waitForTimeout(450)
-  const geometry = await page.locator('#rig').evaluate((canvas) => [canvas.width, canvas.height])
-  assert.ok(geometry[0] > 300 && geometry[1] > 200)
+  const geometry = await page.locator('#rig').evaluate((canvas) => {
+    const { width, height } = canvas.getBoundingClientRect()
+    const port = document.querySelector('#ocean').getBoundingClientRect()
+    return {
+      gl: !!canvas.getContext('webgl2'),
+      fillsWindow: width === port.width && height === port.height,
+      fits: canvas.width >= width * 0.8 && canvas.height >= height * 0.8 && width > 600 && height > 100,
+    }
+  })
+  assert.deepEqual(geometry, { gl: true, fillsWindow: true, fits: true })
   await shot(page, 'webgl')
+  const onCourse = await fixedView(page)
   await pressEnter(page)
+  await onCourse()
   const line = await live(page)
   await page.keyboard.type(line.slice(0, 12))
   assert.equal(await count(page), 12)
   assert.equal(await page.locator('.current').textContent(), line[12])
   await shot(page, 'webgl-race')
+  const simulateLoss = await page.evaluate(() => {
+    const canvas = document.querySelector('#rig')
+    const ext = canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+    if (!ext) return false
+    window.restoreTestContext = () => ext.restoreContext()
+    ext.loseContext()
+    return true
+  })
+  if (simulateLoss) {
+    await page.waitForSelector('body:not(.online-gpu)')
+    await page.keyboard.type(line.slice(12, 18))
+    assert.equal(await count(page), 18)
+    await page.waitForTimeout(360)
+    await page.evaluate(() => window.restoreTestContext())
+    await page.waitForSelector('body.online-gpu')
+    await page.keyboard.type(line.slice(18, 24))
+    assert.equal(await count(page), 24)
+    await shot(page, 'webgl-restored')
+    console.log('Kept typing through a WebGL context loss and recovery')
+  }
   await escape(page)
   await page.locator('#modal [data-go=exit]').click()
   await action(page, 'settings')
@@ -845,6 +1081,8 @@ async function gpu() {
 }
 
 const cases = {
+  station,
+  porthole,
   chase,
   paceLink,
   workshopUpgrade,

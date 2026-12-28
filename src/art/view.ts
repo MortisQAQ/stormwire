@@ -1,58 +1,131 @@
-import { createRadio } from './radio.ts'
-import { bakedRadio } from './baked.ts'
-import { randomSource } from '../core/pack.ts'
-import skyUrl from '../../assets/blackwater.webp'
+import plan from './plan.json'
+import { createBells } from './bell.ts'
+import { Moorings } from './line.ts'
+import { clearAt } from './ascent.ts'
+import { ocean } from './water.ts'
+import { framing } from './optics.ts'
+import { instruments } from './instruments.ts'
+import { wpm, type Snapshot, type Player } from '../core/match.ts'
+import shaftUrl from '../../assets/shaft.webp'
+import stationUrl from '../../assets/station.webp'
 
-export interface Cabinet {
-  dispose(): void
-  resize(w: number, h: number, scale: number, tilt: number, dpr: number): void
-  press(key: string, wrong: boolean, time: number): void
-  render(time: number, dx: number, dy: number, errors: number, reduce: boolean): void
+type Renderer = ReturnType<typeof createBells>
+function accelerates() {
+  const probe = document.createElement('canvas')
+  const gl = probe.getContext('webgl2', { failIfMajorPerformanceCaveat: true })
+  const dbg = gl?.getExtension('WEBGL_debug_renderer_info')
+  const renderer = gl && dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : ''
+  gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  return !!gl && !/llvmpipe|swiftshader|software|basic render/i.test(renderer)
 }
 
-const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x))
-export function openView(preference = 1) {
-  const $ = (id: string) => document.getElementById(id)!
-  const glass = $('rain') as HTMLCanvasElement
-  const weather = glass.getContext('2d')!
-  const main = $('rig') as HTMLCanvasElement
-  const screen = $('monitor')
-  const sky = $('ocean')
-  sky.style.backgroundImage = 'url("' + skyUrl + '")'
-  const baked = bakedRadio($('fallback'))
-  let radio: Cabinet | undefined
+export function openView(preference = 1, onSurface?: () => void) {
+  const node = (id: string) => document.getElementById(id)!
+  const canvas = (id: string) => node(id) as HTMLCanvasElement
+  const screen = node('monitor')
+  const vista = node('vista')
+  const windowBox = node('ocean')
+  const main = canvas('rig')
+  const panel = node('cabin')
+  const roller = node('hood')
+  const cables = canvas('cables').getContext('2d')!
+  const bubbles = canvas('bubbles').getContext('2d')!
+  const meters = canvas('meters').getContext('2d')!
+  const keys = canvas('plungers').getContext('2d')!
   const handlers = new AbortController()
   const { signal } = handlers
-  let lost = false
-  function available() {
-    const probe = document.createElement('canvas')
-    const gl = probe.getContext('webgl2', { failIfMajorPerformanceCaveat: true })
-    const dbg = gl?.getExtension('WEBGL_debug_renderer_info')
-    const renderer = gl && dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : ''
-    gl?.getExtension('WEBGL_lose_context')?.loseContext()
-    return !!gl && !/llvmpipe|swiftshader|software|basic render/i.test(renderer)
+  let dirty = true,
+    paused = false,
+    still = false,
+    lost = false,
+    enabled = false
+  let rising: number | undefined
+  let time = 4.2,
+    updated = 0,
+    drawn = -100,
+    hit = -1
+  let setting = preference,
+    acceleration: boolean | undefined,
+    rig: Renderer | undefined
+  let width = 0,
+    height = 0
+  const invalidate = () => {
+    dirty = true
   }
-  let usable: boolean | undefined
-  let setting = preference
-  function configure(q: number) {
+  const rack = instruments(meters, keys, invalidate)
+  const fleet = new Moorings()
+  const water = ocean(cables, bubbles, invalidate)
+  const image = 'url("' + stationUrl + '")'
+  panel.style.backgroundImage = roller.style.backgroundImage = image
+  node('shaft').style.backgroundImage = 'url("' + shaftUrl + '")'
+  function switchRenderer(q: number) {
     setting = q
-    if (q === 1 && usable === undefined) usable = available()
-    const enabled = q > 1 || (q === 1 && !!usable)
-    if (enabled && !radio && !lost)
+    if (q >= 1 && acceleration === undefined) acceleration = accelerates()
+    enabled = !lost && (q > 1 || (q === 1 && !!acceleration))
+    if (enabled && !rig) {
       try {
-        radio = createRadio(main)
+        rig = createBells(main, false, !acceleration)
       } catch {
-        usable = false
+        acceleration = false
+        enabled = false
       }
-    document.body.classList.toggle('online-gpu', !!radio && !lost && enabled)
+    }
+    document.body.classList.toggle('online-gpu', enabled)
+    invalidate()
   }
-  configure(preference)
+  function resize() {
+    const w = window.innerWidth,
+      h = window.innerHeight
+    const f = framing(w, h)
+    width = f.width
+    height = f.height
+    document.body.classList.toggle('narrow', f.narrow)
+    screen.style.top = f.center + 'px'
+    screen.style.setProperty('--scale', String(f.scale))
+    const plate = 'translate(-50%,-50%) scale(' + f.front + ')'
+    for (const el of [panel, roller]) {
+      el.style.width = plan.width + 'px'
+      el.style.height = plan.height + 'px'
+      el.style.transform = plate
+    }
+    panel.style.top = f.origin + 'px'
+    roller.style.top = f.first + (181 - plan.screen.cy) * f.front + 'px'
+    vista.style.setProperty('--edge', String(Math.round(plan.width * 0.5 * f.front)) + 'px')
+    windowBox.style.top = f.top + 'px'
+    windowBox.style.width = width + 'px'
+    windowBox.style.height = height + 'px'
+    node('shaft').style.height = Math.max(height + 158 * f.front, width / 3) + 'px'
+    const ratio = Math.min(window.devicePixelRatio, 1.8, Math.sqrt(1100000 / (width * height)))
+    const dpr = setting < 1 ? Math.min(ratio, 0.95) : ratio
+    for (const ctx of [bubbles, cables]) {
+      ctx.canvas.width = Math.ceil(width * dpr)
+      ctx.canvas.height = Math.ceil(height * dpr)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    }
+    const k = Math.max(0.66, Math.min(1.5, f.front * devicePixelRatio))
+    for (const [ctx, x, y, cw, ch] of [
+      [meters, 810, 230, 1620, 520],
+      [keys, 480, -200, 960, 300],
+    ] as const) {
+      ctx.canvas.width = Math.ceil(cw * k)
+      ctx.canvas.height = Math.ceil(ch * k)
+      ctx.setTransform(k, 0, 0, k, x * k, y * k)
+    }
+    if (enabled)
+      rig?.resize(
+        width,
+        height,
+        !acceleration ? Math.min(0.85, dpr) : Math.min(2, dpr * (setting > 1 ? 1.4 : 1)),
+      )
+    invalidate()
+  }
+  switchRenderer(preference)
   main.addEventListener(
     'webglcontextlost',
     (e) => {
       e.preventDefault()
       lost = true
-      document.body.classList.remove('online-gpu')
+      switchRenderer(setting)
     },
     { signal },
   )
@@ -60,212 +133,116 @@ export function openView(preference = 1) {
     'webglcontextrestored',
     () => {
       lost = false
-      configure(setting)
+      switchRenderer(setting)
       resize()
     },
     { signal },
   )
-  const rand = randomSource(4365)
-  const rain = Array.from({ length: 260 }, () => ({
-    x: rand(),
-    y: rand(),
-    v: rand() * 0.65 + 0.5,
-    length: rand() * 15 + 4,
-  }))
-  const drops = Array.from({ length: 202 }, () => ({
-    x: rand(),
-    y: rand(),
-    v: rand() ** 5,
-    r: 0.35 + rand() ** 3 * 3,
-  }))
-  let w = 0,
-    h = 0,
-    scale = 1,
-    tilt = 0,
-    small = false,
-    skyTop = 0,
-    skyW = 1,
-    skyX = 0
-  let zoom = 0,
-    target = 0,
-    reduce = false,
-    quality = 1,
-    dirt = true
-  let dx = 0,
-    dy = 0,
-    tx = 0,
-    ty = 0,
-    errors = 0,
-    lastUpdate = 0,
-    lastFrame = -1000,
-    flash = -500,
-    lightning = false
-  let lastRain = 0,
-    clock = 0
-  let pressure = 0
-  const resize = () => {
-    w = window.innerWidth
-    h = window.innerHeight
-    small = w / h < 1.025 || (w < 705 && h > 485)
-    document.body.classList.toggle('narrow', small)
-    // Keep the rescue ship framed inside the fixed-width cabin on very wide monitors.
-    const short = clamp((720 - h) / 300)
-    const base = small ? Math.max(w / 960, h / 834) : Math.min(h / (900 - 176 * short), w / 1130)
-    const compact = Math.max(0.45, Math.min((w - 34) / 404, (h - 93) / 414, 1.46))
-    const center = small
-      ? Math.min(h - 23 - 207 * compact, Math.max(66 + 207 * compact, h * 0.583))
-      : h * 0.5
-    scale = base * (1 + zoom * (small ? 0.055 : 0.116))
-    tilt = small ? (center - h * 0.5) / scale - 55 : -17 * zoom
-    screen.style.top = (small ? center : h * 0.5 + (72 + tilt) * scale) + 'px'
-    screen.style.setProperty('--scale', String(small ? compact : scale))
-    document.body.style.setProperty('--edge', 1150 * scale + 'px')
-    document.body.style.setProperty('--rail', center - 207 * compact + 'px')
-    skyW = small
-      ? Math.max(w * 1.05, h * 1.71)
-      : Math.max(h * 1.71, Math.min(w * 1.024, base * 1650), base * 1510)
-    skyTop = small ? -h * 0.013 : Math.min(-6, h * 0.29 - skyW * 0.152)
-    skyX = (w - skyW) * (small ? 0.714 : 0.5)
-    sky.style.width = skyW + 'px'
-    sky.style.height = skyW / 3 + 'px'
-    sky.style.left = skyX + 'px'
-    sky.style.top = skyTop + 'px'
-    document.body.style.setProperty('--lamp-x', skyX + skyW * 0.675 + 'px')
-    document.body.style.setProperty('--lamp-y', skyTop + skyW * 0.09 + 'px')
-    if (glass.width !== w || glass.height !== Math.ceil(h * 0.61)) {
-      glass.width = w
-      glass.height = Math.ceil(h * 0.61)
-    }
-    radio?.resize(w, h, scale, tilt, Math.min(devicePixelRatio, Math.sqrt(2450000 / (w * h))) * quality)
-    baked.resize(scale, tilt)
-    dirt = true
-  }
-  const drawRain = (t: number) => {
-    const c = weather,
-      H = glass.height
-    c.clearRect(0, 0, w, H)
-    c.lineCap = 'round'
-    for (const s of rain) {
-      const y = ((s.y + t * s.v * 0.00115) % 1) * H,
-        x = ((s.x + 2 - (y * 0.33) / w) % 1) * w
-      c.beginPath()
-      c.moveTo(x, y)
-      c.lineTo(x - s.length * 0.32, y + s.length)
-      c.lineWidth = s.v * 0.88
-      c.strokeStyle = 'rgba(197,227,238,' + (0.051 + s.v * 0.08) + ')'
-      c.stroke()
-    }
-    for (const d of drops) {
-      const y = ((d.y + t * d.v * 0.000067) % 1) * H,
-        r = d.r * (w / 1450) ** 0.27,
-        x = d.x * w + Math.sin(y * 0.05 + d.x * 32) * 0.62
-      c.beginPath()
-      c.ellipse(x, y, r * 0.87, r + d.v * 2, 0.19, 0, Math.PI * 2)
-      c.fillStyle = 'rgba(6,25,32,.20)'
-      c.fill()
-      if (r > 1.2) {
-        c.strokeStyle = 'rgba(215,239,255,.32)'
-        c.lineWidth = 0.65
-        c.beginPath()
-        c.arc(x, y, r * 0.75, 0.5, 2.68)
-        c.stroke()
-        c.fillStyle = '#ddfdff66'
-        c.fillRect(x - r * 0.45, y - r * 0.54, 1, 1)
-      }
-    }
-  }
+  window.addEventListener('resize', resize, { signal })
+  resize()
+  document.fonts.ready.then(invalidate)
+
   function update(now: number) {
     if (document.hidden) return
-    const dt = Math.min(now - lastUpdate, 120)
-    lastUpdate = now
-    if (Math.abs(zoom - target) > 0.001) {
-      zoom = reduce ? target : zoom + (target - zoom) * (1 - Math.exp(-dt * 0.009))
-      if (Math.abs(zoom - target) < 0.001) zoom = target
-      resize()
-    }
-    if (!reduce) clock += dt
-    if ((!reduce && now - lastRain > 38) || dirt) {
-      drawRain(clock)
-      lastRain = now
-      sky.style.transform = 'translate(' + dx * -4 + 'px,' + dy * -1.6 + 'px)'
-      const beat = (clock % 19000) / 1000
-      const pulse = (beat > 13.6 && beat < 13.76) || (beat > 13.94 && beat < 14.12)
-      if (lightning !== pulse) {
-        lightning = pulse
-        sky.classList.toggle('lit', pulse)
+    const dt = updated ? Math.max(0, Math.min(0.12, (now - updated) / 1000)) : 0
+    updated = now
+    if (!paused) time += dt
+    if (paused && !dirty) return
+    const drawWater =
+      dirty || (!still && now - drawn >= (setting < 1 ? 53 : enabled && !acceleration ? 71 : 31))
+    if (drawWater) {
+      const poses = fleet.frame(time, width, height, still)
+      if (enabled && !vista.hasAttribute('data-surface')) rig?.draw(poses)
+      if (still && rising !== undefined) rising = Math.min(rising, time - clearAt - 0.01)
+      const ascent = rising === undefined ? -1 : still ? clearAt : time - rising
+      const arrived = water.draw(still ? 4.2 : time, poses, width, height, !enabled, still, ascent)
+      if (arrived && !vista.hasAttribute('data-surface')) {
+        vista.setAttribute('data-surface', '')
+        onSurface?.()
       }
+      const bells = String(poses.filter((p) => p.dropped < 0).length)
+      const track = String(poses.find((p) => p.rival)?.slot ?? -1)
+      if (windowBox.dataset.bells !== bells) windowBox.dataset.bells = bells
+      if (windowBox.dataset.track !== track) windowBox.dataset.track = track
+      drawn = now
     }
-    const move = Math.abs(tx - dx) + Math.abs(ty - dy)
-    const interval = reduce ? 500 : move > 0.006 || now - flash < 250 ? 15 : 48
-    if (now - lastFrame < interval && !dirt) return
-    if (!reduce && move < 0.003 && now - flash > 900 && !dirt && now - lastFrame < 83) return
-    dx += (tx - dx) * (1 - Math.exp(-dt * 0.009))
-    dy += (ty - dy) * (1 - Math.exp(-dt * 0.009))
-    if (radio && document.body.classList.contains('online-gpu')) {
-      if (!reduce && lastFrame > 0 && now - lastFrame > 110 && now - lastFrame < 650 && move > 0.01)
-        pressure++
-      if (pressure >= 6 && quality > 0.65) {
-        quality = 0.64
-        resize()
-        pressure = 0
-      }
-      radio.render(now, dx, dy, errors, reduce)
-    }
-    lastFrame = now
-    dirt = false
+    if (drawWater || time - hit < 0.22 || still) rack.draw(time, still, dirty)
+    dirty = false
   }
-  window.addEventListener('resize', resize, { signal })
-  window.addEventListener(
-    'pointermove',
-    (e) => {
-      if (!reduce && e.pointerType === 'mouse') {
-        tx = clamp(e.clientX / w) * 2 - 1
-        ty = clamp(e.clientY / h) * 2 - 1
-      }
-    },
-    { signal },
-  )
-  resize()
   return {
     dispose() {
       handlers.abort()
-      radio?.dispose()
-      document.body.classList.remove('online-gpu', 'still', 'narrow')
+      rig?.dispose()
+      document.body.classList.remove('online-gpu', 'narrow', 'still')
     },
     update,
-    inGame(on: boolean) {
-      target = on ? 1 : 0
+    reset() {
+      water.reset()
+      fleet.reset()
+      rack.reset()
+      paused = false
+      time = 4.2
+      hit = -1
+      rising = undefined
+      delete vista.dataset.surface
+      delete vista.dataset.outcome
+      vista.classList.remove('duel')
+      invalidate()
+    },
+    release(id: string, delay: number) {
+      fleet.release(id, time + (still ? 0 : delay))
+      invalidate()
     },
     press(key: string, wrong = false) {
-      flash = performance.now()
-      if (radio && document.body.classList.contains('online-gpu')) radio.press(key, wrong, flash)
-      else baked.press(key, wrong, reduce)
-      dirt = true
-    },
-    signal(x: number) {
-      if (errors !== x) {
-        errors = x
-        dirt = true
-        baked.signal(x)
+      hit = time
+      if (!still) {
+        rack.press(key, wrong, time)
+        water.strike(time)
       }
+    },
+    column(x: number, advance = false) {
+      rack.column(x)
+      if (advance && !still) rack.ring(time)
+    },
+    standby(speed: number, seats = 8) {
+      fleet.idleSeats = seats
+      rack.signal(speed, 0, seats, true)
+      invalidate()
+    },
+    vent(surfacing = false) {
+      rack.release(time)
+      if (!still) water.vent(time, surfacing)
+    },
+    sync(s: Snapshot, me: Player, freeze: boolean, alive?: Player[], rival?: string) {
+      const out = me.status === 'out'
+      const danger =
+        s.phase === 'live' && (alive?.[0]?.index ?? 0) > 10 ? alive?.slice(s.cutoff) : undefined
+      const changed = fleet.sync(s.racers, me.id, time, danger, s.phase === 'live' ? rival : undefined)
+      if (!alive) rack.column(0)
+      const count = alive?.length ?? s.racers.filter((p) => p.status !== 'out').length
+      rack.signal(wpm(me, s), out ? 3 : Math.floor((3 * me.errors) / s.rules.maxErrors), count, !out)
+      if (paused !== freeze || (still && changed)) invalidate()
+      paused = freeze
+      const outcome = out ? 'cut' : s.winner === me.id ? 'rise' : 'live'
+      if (vista.dataset.outcome !== outcome) {
+        vista.dataset.outcome = outcome
+        rising = outcome === 'rise' ? time : undefined
+        invalidate()
+      }
+      vista.classList.toggle('duel', s.cutoff === 1 && s.phase === 'live')
     },
     motion(off: boolean) {
-      reduce = off
-      document.body.classList.toggle('still', reduce)
-      if (reduce) {
-        tx = ty = dx = dy = 0
-        sky.classList.remove('lit')
-        lightning = false
-      }
-      dirt = true
+      still = off
+      document.body.classList.toggle('still', still)
+      invalidate()
     },
     quality(q: number) {
-      quality = Math.min(1, q)
-      configure(q)
+      if (q === setting) return
+      switchRenderer(q)
       resize()
     },
     info() {
-      return { renderer: document.body.classList.contains('online-gpu') ? 'three' : 'static', quality }
+      return { renderer: enabled ? 'three' : 'static', quality: setting }
     },
   }
 }

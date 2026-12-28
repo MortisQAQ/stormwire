@@ -34,7 +34,7 @@
         online ? 'out' : 'pause',
       )}{/if}
     {@render tool('sound', muted ? '打开声音' : '关闭声音', muted ? 'muted' : 'sound')}
-    {@render tool('settings', '电台设置', 'gear')}
+    {@render tool('settings', '舱内设置', 'gear')}
     {#if document.fullscreenEnabled}
       {@render tool('fullscreen', fullscreen ? '退出全屏' : '全屏', fullscreen ? 'shrink' : 'full')}
     {/if}

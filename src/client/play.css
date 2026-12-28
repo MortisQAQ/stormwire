@@ -35,7 +35,7 @@
   margin: 0 15px;
 }
 .target {
-  color: #d1dfcd;
+  color: var(--copy);
   font-size: 19px;
   font-weight: 600;
 }
@@ -44,7 +44,7 @@
 }
 .lives {
   font-size: 17px;
-  color: #a2c5ba;
+  color: var(--copy);
   gap: 11px;
 }
 #lamps {
@@ -55,10 +55,10 @@
   width: 13px;
   height: 17px;
   background: var(--mint);
-  box-shadow: 0 0 9px #63f4c86b;
+  box-shadow: 0 0 9px #09403822;
 }
 #lamps i.off {
-  background: #7e3930;
+  background: #b08866;
   box-shadow: none;
 }
 .clock {
@@ -77,7 +77,7 @@
 .phrase {
   font-family: var(--mono);
   line-height: 1.44;
-  color: #eeeedd;
+  color: var(--ink);
   font-weight: 500;
   letter-spacing: 0;
   word-break: normal;
@@ -94,13 +94,13 @@
   border-radius: 2px;
 }
 .typed {
-  color: #62b2a1;
-  text-shadow: 0 0 10px #69ffc447;
+  color: var(--correct);
+  text-shadow: 0 0 10px transparent;
 }
 .current {
-  background: #ffb65a;
-  color: #101e19;
-  box-shadow: 0 0 20px #fca44156;
+  background: var(--cursor);
+  color: var(--on-cursor);
+  box-shadow: 0 0 20px #57240720;
 }
 .char.gap.current::after {
   content: '';
@@ -113,20 +113,20 @@
   transform: translateX(-50%);
 }
 .char.gap.current::after {
-  background: #293429;
+  background: var(--on-cursor);
   width: 0.4em;
   height: 3px;
 }
 .miss .current {
   background: var(--red);
-  color: #250d0b;
+  color: var(--on-cursor);
 }
 .risk #lamps i:not(.off) {
   background: var(--orange);
 }
 .distance,
 .rail {
-  background: #68877e4f;
+  background: #634e3054;
   border-radius: 1px;
   overflow: hidden;
 }
@@ -141,7 +141,7 @@
 }
 .hudline {
   font: 500 15px var(--font);
-  color: #a7c5bb;
+  color: var(--copy);
   height: 42px;
   position: relative;
 }
@@ -152,7 +152,7 @@
 }
 .hudline b {
   font: 500 17px var(--mono);
-  color: #eeeede;
+  color: var(--ink);
 }
 #myrank {
   color: var(--mint);
@@ -195,7 +195,7 @@
   font: 500 15px var(--mono);
   display: flex;
   align-items: center;
-  color: #c1d4c8;
+  color: var(--copy);
   gap: 7px;
   height: 23px;
 }
@@ -214,9 +214,9 @@
 .racer-name small,
 .row div small {
   font: 500 10px var(--mono);
-  border: 1px solid #83aaa983;
+  border: 1px solid #614e3288;
   border-radius: 3px;
-  color: #9db8b1;
+  color: var(--copy);
   padding: 0 2px;
 }
 .racer-name small {
@@ -227,7 +227,7 @@
   margin-top: 4px;
 }
 .racer .rail i {
-  background: #65ae9f;
+  background: #816039;
   transition: width 0.08s;
 }
 .racer.self .rail i {
@@ -247,7 +247,7 @@
   opacity: 0.54;
 }
 .racer.out b {
-  color: #ff9577;
+  color: var(--red);
 }
 .racer.safe b,
 .racer.safe .racer-name {
@@ -281,14 +281,14 @@
 .pass p,
 .endcopy p {
   font-size: 19px;
-  color: #c3d4c7;
+  color: var(--copy);
 }
 .metrics {
   display: flex;
   gap: 26px;
   margin: 27px 0;
   font-size: 16px;
-  color: #adc3b9;
+  color: var(--copy);
 }
 .metrics strong {
   font: 500 24px var(--mono);
@@ -345,11 +345,18 @@
   gap: 17px;
   height: 32px;
   font: 500 16px var(--mono);
-  color: #ccd8cb;
-  border-top: 1px solid #ffffff0e;
+  color: var(--copy);
+  border-top: 1px solid #40260c0e;
+}
+.row > div:not(.rail) {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .row b,
 .row span {
+  flex-shrink: 0;
   font: 500 14px var(--font);
   color: var(--dim);
 }
@@ -361,9 +368,10 @@
 }
 .row span {
   margin-left: auto;
+  color: var(--copy);
 }
 .row.self {
-  background: #ffb35414;
+  background: #8f350f16;
 }
 .row.self,
 .row.self span,
@@ -377,7 +385,7 @@
 .spectate p {
   margin: 17px 0;
   font: 500 19px var(--mono);
-  color: #9dc5b9;
+  color: var(--copy);
 }
 #observe-board {
   display: grid;
@@ -430,8 +438,8 @@
   gap: 10px;
 }
 .seat {
-  background: #e2fff308;
-  border: 1px solid #94dfc936;
+  background: #2a240a0c;
+  border: 1px solid #45331a53;
   border-radius: 5px;
   min-width: 0;
   position: relative;
@@ -444,7 +452,7 @@
 .seat.self {
   border-color: var(--orange);
   color: var(--orange);
-  background: #ffad4920;
+  background: #c1501325;
 }
 .seat i {
   font-size: 13px;
@@ -457,7 +465,7 @@
   text-overflow: ellipsis;
 }
 .seat.empty {
-  color: #87a19b;
+  color: var(--dim);
   font-weight: 400;
   font-size: 14px;
   border-style: dashed;
@@ -478,14 +486,14 @@
   text-overflow: ellipsis;
 }
 .heat.ready .current {
-  box-shadow: 0 0 14px #80ebd557;
+  box-shadow: 0 0 14px #0c523451;
   background: transparent;
   color: var(--orange);
   outline: 2px solid var(--orange);
   outline-offset: 1px;
 }
 .heat.ready .phrase {
-  color: #c0d0c4;
+  color: var(--copy);
 }
 .pass,
 .endcopy,
@@ -555,7 +563,7 @@
   top: -5px;
   width: 3px;
   height: 13px;
-  background: #ffb75c;
+  background: #8b2c0b;
   transform: translateX(-50%);
   border-radius: 1px;
   box-shadow: 0 0 8px #ffad4299;
@@ -580,7 +588,7 @@
 }
 @keyframes strike-light {
   0% {
-    color: #fff6d8;
+    color: var(--ink);
     text-shadow: 0 0 11px #ffec8ddd;
   }
   60% {
@@ -605,9 +613,9 @@
 }
 .pass .eyebrow,
 .result .eyebrow:not(.red) {
-  text-shadow: 0 0 16px #60fff282;
+  text-shadow: 0 0 16px transparent;
 }
 .homecopy .btn.primary:focus-visible,
 .endcopy .btn.primary:focus-visible {
-  outline-color: #ffedc1;
+  outline-color: var(--mint);
 }
