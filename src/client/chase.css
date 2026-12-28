@@ -1,0 +1,731 @@
+/* Fixed cabinet coordinates. Keep the active baseline stationary, even
+   when the player has to retype a word across two printed rows. */
+.heat.chase {
+  --rival: #ff9270;
+  padding: 18px 35px 17px;
+  display: grid;
+  grid-template-rows: 39px 30px 156px 40px 62px;
+  background: linear-gradient(180deg, #18433733, transparent 36%);
+  transition: box-shadow 0.22s;
+}
+.chase.duel {
+  box-shadow: inset 0 26px 58px -44px #ffb65abc;
+}
+.chase.urgent {
+  box-shadow: inset 0 0 46px #ff743534;
+}
+.chase.behind {
+  box-shadow: inset 0 0 52px #f642224a;
+}
+.chase-header,
+.instruments,
+.gate-status,
+.pursuit,
+.telemetry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.chase-header {
+  gap: 17px;
+  white-space: nowrap;
+  font-size: 17px;
+}
+.pursuit {
+  gap: 18px;
+  justify-content: start;
+  flex: 1;
+  min-width: 0;
+}
+.chase #myrank {
+  font:
+    italic 800 34px/1 Barlow,
+    sans-serif;
+  min-width: 75px;
+}
+.chase #myrank small {
+  margin-left: 5px;
+  font: 500 19px var(--mono);
+  color: var(--dim);
+}
+.chase.behind #myrank,
+.chase.urgent .gate-status b {
+  color: var(--red);
+}
+.advantage {
+  color: var(--rival);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ready .advantage {
+  color: var(--mint);
+}
+.gate-status {
+  color: #c5d8cf;
+  gap: 16px;
+  flex: none;
+}
+.gate-status b {
+  color: var(--ink);
+  min-width: 124px;
+}
+.gate-status b.hot {
+  color: var(--orange);
+}
+.instruments {
+  gap: 22px;
+  border-left: 1px solid var(--line);
+  padding-left: 22px;
+}
+.chase #timer {
+  font-size: 24px;
+  min-width: 5ch;
+  text-align: right;
+}
+.route {
+  display: flex;
+  align-items: center;
+  padding: 0 7px;
+}
+.wire {
+  position: relative;
+  height: 5px;
+  border-radius: 2px;
+  width: 100%;
+  background: #4e716d80;
+}
+#myline {
+  display: block;
+  height: 100%;
+  background: var(--mint);
+  box-shadow: 0 0 11px #78ffcf50;
+}
+.gate,
+.beacon {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.gate {
+  height: 13px;
+  width: 3px;
+  background: #92afa7;
+}
+.gate.next {
+  height: 20px;
+  background: var(--orange);
+  box-shadow: 0 0 9px #ffad4e9c;
+}
+.gate.next::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 0;
+  border: 4px solid transparent;
+  border-top-color: var(--orange);
+  border-left-color: var(--orange);
+}
+.gate.passed {
+  background: var(--mint);
+}
+.beacon {
+  --lane: 0;
+  margin-top: var(--lane);
+  border-radius: 50%;
+  background: #e4eade;
+  height: 9px;
+  width: 9px;
+  border: 1.5px solid #19312d;
+  transition: left 80ms linear;
+}
+.beacon.tracked {
+  z-index: 2;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  background: var(--rival);
+  box-shadow: 0 0 8px #ff6b3766;
+}
+.beacon.local {
+  z-index: 3;
+  margin-top: 2px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-radius: 2px;
+  width: 14px;
+  height: 14px;
+  background: var(--mint);
+  box-shadow: 0 0 11px #50ffda95;
+  transition: none;
+}
+.beacon.out {
+  background: #382524;
+  border-color: #8e4b3b;
+  color: #ff845c;
+  margin-top: 0;
+  width: 12px;
+  height: 12px;
+  text-align: center;
+  line-height: 8px;
+  font: normal 12px/9px var(--mono);
+}
+.beacon.out::before {
+  content: '×';
+}
+.transmission {
+  display: grid;
+  grid-template-rows: 27px 51px 43px 35px;
+  align-items: center;
+  overflow: hidden;
+  text-align: left;
+  font: 500 34px/1.23 var(--mono);
+  white-space: pre;
+  mask-image: linear-gradient(transparent 0%, #000 17%, #000 82%, transparent);
+}
+.transmission-row {
+  color: #a3c2b6;
+  height: 1.23em;
+  padding-left: 4px;
+  position: relative;
+}
+.transmission-row:first-child,
+.transmission-row:last-child {
+  opacity: 0.47;
+}
+.transmission .focus-row {
+  color: #fff8e8;
+  text-shadow: 0 0 12px #eefed916;
+}
+.transmission .current {
+  text-shadow: none;
+}
+.transmission .typed {
+  color: #68bea7;
+}
+.transmission .ghost::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  border-bottom: 8px solid var(--rival);
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  filter: drop-shadow(0 0 4px #fa624c88);
+}
+.telemetry {
+  color: #a1beb5;
+  font: 500 16px var(--mono);
+  position: relative;
+}
+.telemetry #typed {
+  margin: 0;
+}
+.telemetry b {
+  color: var(--ink);
+  font-weight: 500;
+}
+.telemetry #guide {
+  font: 600 16px var(--font);
+  color: var(--mint);
+  position: absolute;
+  left: 50%;
+  max-width: 48%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.telemetry #guide.news,
+.ready .telemetry #guide {
+  color: var(--orange);
+}
+.ready .telemetry #guide {
+  font-size: 20px;
+}
+#stations {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  align-items: stretch;
+}
+.station {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  border-top: 2px solid #65928682;
+  background: #77ad9d0d;
+  min-width: 0;
+  color: #c0d1c8;
+  font: 500 16px/1.3 var(--mono);
+  padding: 3px 5px 0;
+}
+.station .callsign {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.station .margin {
+  font-size: 15px;
+  color: var(--dim);
+}
+.station.self {
+  color: var(--mint);
+  border-color: currentColor;
+  background: linear-gradient(#6dffcb1e, transparent);
+}
+.station.self .margin,
+.station.tracked .margin,
+.station.out .margin {
+  color: inherit;
+}
+.station.tracked {
+  color: var(--rival);
+  border-color: currentColor;
+}
+.station.out {
+  color: #876965;
+  border-color: #68413c;
+  background: transparent;
+}
+.station.out .callsign {
+  text-decoration: line-through;
+}
+.narrow .heat.chase {
+  padding: 17px 19px 15px;
+  grid-template-rows: 53px 26px 135px 66px 102px;
+}
+.narrow .chase-header {
+  gap: 6px;
+  font-size: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 29px 24px;
+}
+.narrow .pursuit {
+  gap: 9px;
+}
+.narrow .advantage {
+  font-size: 14px;
+}
+.narrow .chase #myrank {
+  font-size: 25px;
+  min-width: 53px;
+}
+.narrow .chase #myrank small {
+  font-size: 13px;
+}
+.narrow .instruments {
+  grid-column: 2;
+  grid-row: 1;
+  border: 0;
+  padding: 0;
+  gap: 10px;
+}
+.narrow .chase #timer {
+  font-size: 17px;
+}
+.narrow .gate-status {
+  grid-column: 1/-1;
+  grid-row: 2;
+  font-size: 14px;
+}
+.narrow .gate-status b {
+  text-align: right;
+}
+.narrow .transmission {
+  font-size: 26px;
+  grid-template-rows: 25px 41px 37px 32px;
+}
+.narrow .telemetry {
+  font-size: 14px;
+  padding-top: 9px;
+  align-items: flex-start;
+}
+.narrow .telemetry #guide {
+  max-width: 100%;
+  top: 33px;
+  font-size: 15px;
+}
+.narrow #stations {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: row;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 5px;
+}
+.narrow #stations[data-count='2'] {
+  grid-template-columns: repeat(2, 1fr);
+}
+.narrow #stations[data-count='3'] {
+  grid-template-columns: repeat(3, 1fr);
+}
+.narrow .station,
+.narrow .station .margin {
+  font-size: 14px;
+  gap: 1px;
+}
+.still .beacon {
+  transition: none;
+}
+/* The pace dial is kept on the first screen for one-key starts. */
+.tuner {
+  position: absolute;
+  right: 46px;
+  top: 44px;
+  width: 292px;
+  isolation: isolate;
+}
+.tuner .radar {
+  z-index: -1;
+  right: -28px;
+  top: -63px;
+  width: 355px;
+  height: 355px;
+  opacity: 0.3;
+  pointer-events: none;
+}
+.dial-label {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  color: #d8ebdd;
+  font-size: 18px;
+  font-weight: bold;
+}
+.dial-label b {
+  font: 500 15px var(--mono);
+  color: var(--mint);
+  letter-spacing: 2px;
+}
+.pace-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin: 15px 0 12px;
+}
+.pace-grid button {
+  box-shadow: inset 0 0 0 1px #65998e75;
+  border-radius: 5px;
+  height: 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: #0b2727d0;
+  color: #b6d4c8;
+  font-size: 14px;
+}
+.pace-grid button b {
+  font:
+    700 25px/1 Barlow,
+    sans-serif;
+  color: #e9f6de;
+}
+.pace-grid button:hover {
+  background: #1a4942;
+}
+.pace-grid button[aria-pressed='true'] {
+  color: var(--orange);
+  background: #392d19c9;
+  box-shadow:
+    inset 0 0 0 2px #ffae4d,
+    inset 0 0 25px #ff983227,
+    0 0 14px #ff9b2b12;
+}
+.pace-grid button[aria-pressed='true'] b {
+  color: var(--orange);
+}
+.tuner small {
+  color: #a1c2b6;
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+.narrow .tuner {
+  top: 221px;
+  left: 24px;
+  right: 24px;
+  width: auto;
+}
+.narrow .tuner .radar {
+  width: 234px;
+  height: 234px;
+  top: -255px;
+  right: -68px;
+  opacity: 0.4;
+}
+.narrow .homecopy {
+  top: 21px;
+}
+.narrow .homecopy h1 {
+  font-size: 46px;
+  margin: 6px 0 7px;
+}
+.narrow .homecopy .bar .btn {
+  height: 48px;
+  min-height: 48px;
+}
+.narrow .homecopy .subtitle {
+  font-size: 16px;
+  letter-spacing: 0;
+}
+.narrow .homecopy .subtitle i {
+  margin: 0 7px;
+}
+.narrow .homecopy .bar {
+  margin-top: 15px;
+}
+.narrow .tuner small {
+  display: none;
+}
+.narrow .dial-label {
+  gap: 8px;
+  font-size: 14px;
+}
+.narrow .dial-label b {
+  font-size: 12px;
+}
+.narrow .pace-grid {
+  margin: 7px 0;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+.narrow .pace-grid button {
+  height: 47px;
+  font-size: 12px;
+}
+.narrow .pace-grid button b {
+  font-size: 18px;
+}
+.narrow .baseline {
+  height: 90px;
+}
+.narrow .baseline .textbtn {
+  height: 38px;
+}
+/* A short afterglow and individual receiver lights identify a cut without
+   covering a single character. Keep a steady warning for reduced motion. */
+#ocean::after {
+  content: '';
+  position: absolute;
+  left: 51.5%;
+  top: 13.2%;
+  width: 18%;
+  height: 49%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(#fff9daaa, #ff421a77 5%, #ff512142 19%, transparent 68%);
+  mix-blend-mode: screen;
+  opacity: 0.47;
+  animation: rescue 4.8s ease-in-out infinite;
+}
+@keyframes rescue {
+  0%,
+  100% {
+    opacity: 0.16;
+  }
+  44% {
+    opacity: 0.61;
+  }
+  73% {
+    opacity: 0.28;
+  }
+  79% {
+    opacity: 0.41;
+  }
+}
+.chase.siren .gate.next {
+  box-shadow: 0 0 12px 2px var(--red);
+  background: var(--red);
+}
+.chase.siren .gate.next::before {
+  border-top-color: var(--red);
+  border-left-color: var(--red);
+}
+.chase.siren .wire {
+  background: linear-gradient(90deg, #66988e88, #ff654544);
+}
+.chase.siren .gate-status b {
+  color: #ff8d60;
+}
+.chase.siren .gate-status b,
+.chase.siren .gate.next {
+  animation: alarm 1s ease-in-out infinite;
+}
+@keyframes alarm {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.32);
+  }
+}
+.chase .station.out {
+  animation: switch-off 0.76s ease-out;
+}
+.chase .beacon.out {
+  animation: switch-off 0.76s ease-out;
+}
+@keyframes switch-off {
+  0% {
+    color: #ffe3b2;
+    box-shadow: inset 0 10px 15px #ff684866;
+    border-color: #ffe296;
+  }
+  100% {
+    box-shadow: inset 0 0 0 #ff452400;
+  }
+}
+.still #ocean::after,
+.still .chase .station,
+.still .chase .beacon,
+.still .chase.siren .gate-status b,
+.still .chase.siren .gate.next {
+  animation: none;
+}
+.chase .station:nth-child(odd).out {
+  animation-delay: 0.08s;
+}
+.transmission .ghost::before {
+  bottom: -5px;
+}
+.chase.ready .transmission-row:not(.focus-row) {
+  opacity: 0.46;
+}
+.narrow .chase-header {
+  row-gap: 1px;
+}
+.narrow .chase #myrank small {
+  margin-left: 3px;
+}
+.narrow .station .callsign {
+  max-width: 100%;
+}
+.narrow .tuner .radar {
+  pointer-events: none;
+}
+.standings.course .row {
+  gap: 10px;
+}
+.standings .row > div,
+.spectate .row > div:first-child {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.standings .row > span,
+.spectate .row > span {
+  white-space: nowrap;
+}
+.narrow .spectate p {
+  font: 500 14px var(--mono);
+  margin: 11px 0;
+  line-height: 1.3;
+}
+.narrow .spectate .heathead > div {
+  flex-direction: row;
+  align-items: center;
+}
+.narrow #observe-board {
+  grid-template-columns: 1fr;
+  gap: 1px;
+}
+.narrow #observe-board .row {
+  height: 32px;
+  font-size: 14px;
+}
+.narrow .endcopy p {
+  white-space: nowrap;
+}
+/* Relative distance is legible even when the two marks on the full
+   route are too close to distinguish. The number remains uncapped. */
+#stations.headtohead {
+  grid-template-columns: minmax(0, 1fr) 44% minmax(0, 1fr);
+  gap: 14px;
+}
+.headtohead .station {
+  grid-column: 3;
+  grid-row: 1;
+  color: var(--rival);
+  border-color: currentColor;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 0 9px;
+  gap: 4px;
+}
+.headtohead .station.self {
+  grid-column: 1;
+  color: var(--mint);
+}
+.headtohead .station .margin,
+.headtohead .station.out {
+  display: none;
+}
+.duel-speed {
+  font: 500 15px var(--mono);
+  color: var(--ink);
+}
+.duel-meter {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  border-top: 1px solid var(--line);
+  color: var(--mint);
+  font: 600 16px var(--font);
+}
+.duel-meter.trailing {
+  color: var(--rival);
+}
+.duel-meter .ticks {
+  width: 100%;
+  position: relative;
+  height: 13px;
+  background:
+    linear-gradient(90deg, transparent 49.5%, #d5e9d9 49.5% 50.5%, transparent 50.5%),
+    repeating-linear-gradient(90deg, transparent 0 3.78%, #8ab9a679 3.78% 4%) -2% 50%/100% 7px no-repeat;
+}
+.duel-meter .ticks::before {
+  content: '';
+  position: absolute;
+  inset: 4px 0;
+  background: linear-gradient(90deg, #79e9c8 0 var(--offset), #ff8e69 var(--offset) 100%);
+  opacity: 0.72;
+}
+.duel-meter i {
+  position: absolute;
+  top: -2px;
+  left: var(--offset);
+  width: 6px;
+  height: 17px;
+  transform: translateX(-50%);
+  background: #f7ffdf;
+  box-shadow: 0 0 9px #f4ffac8c;
+}
+.narrow #stations.headtohead {
+  grid-template-columns: minmax(0, 1fr) 38% minmax(0, 1fr);
+  gap: 6px;
+}
+.narrow .headtohead .station {
+  display: flex;
+  flex-direction: column;
+  padding: 0 2px;
+  gap: 9px;
+}
+.narrow .headtohead .station.out {
+  display: none;
+}
+.narrow .duel-meter {
+  font-size: 14px;
+}
+.narrow .duel-speed {
+  font-size: 13px;
+}

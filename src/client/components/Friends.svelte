@@ -28,7 +28,9 @@
       return
     }
     actions.connect(
-      join ? { t: 'join', name, code: room } : { t: 'create', name, pack, fill, skill: settings.skill },
+      join
+        ? { t: 'join', name, code: room }
+        : { t: 'create', name, pack, fill, skill: settings.skill, pace: settings.pace },
     )
   }
 </script>
@@ -59,46 +61,57 @@
     下载玩家包
   </a>
 {:else}
-  {#if publicRooms}
-    <p class="sub">在线房间会把呼号、房主题库和比赛按键发给服务器。请勿使用私人信息。</p>
-  {/if}
-  <label for="call">你的英文呼号</label>
-  <input id="call" type="text" bind:value={call} maxlength="12" autocomplete="off" spellcheck="false" />
-  <div class="divider"></div>
-  <h3>创建房间</h3>
-  <p class="sub">2–8 人 · {pack.title}<br />{ruleSummary(rulesFor(pack.rules))}</p>
-  <label class="check">
-    <input type="checkbox" id="fill" bind:checked={fill} />用电脑补足 8 台（{difficulties[
-      settings.skill
-    ]}）
-  </label>
-  <button
-    data-go="create"
-    class="btn primary stretch"
-    disabled={connecting}
-    onclick={() => connect(false)}
-  >
-    {@html icon('group')}创建好友房
-  </button>
-  <div class="divider"></div>
-  <form
-    onsubmit={(e) => {
-      e.preventDefault()
-      connect(true)
-    }}
-  >
-    <label for="code">或输入 5 位房间码</label>
-    <div class="pair">
+  <div class="connection">
+    <div class="name-field">
+      <label for="call">你的英文呼号</label>
       <input
-        id="code"
+        id="call"
         type="text"
-        maxlength="5"
+        bind:value={call}
+        maxlength="12"
         autocomplete="off"
-        placeholder="房间码"
-        bind:value={code}
+        spellcheck="false"
       />
-      <button class="btn" data-go="join" disabled={connecting}>加入房间</button>
     </div>
-  </form>
-  {#if connecting}<p class="sub" role="status">正在连接房间…</p>{/if}
+    <form
+      onsubmit={(e) => {
+        e.preventDefault()
+        connect(true)
+      }}
+    >
+      <label for="code">已有房间码</label>
+      <div class="pair">
+        <input
+          id="code"
+          type="text"
+          maxlength="5"
+          autocomplete="off"
+          placeholder="5 位房间码"
+          bind:value={code}
+        />
+        <button class={['btn', { primary: !!invitedCode() }]} data-go="join" disabled={connecting}>
+          加入房间
+        </button>
+      </div>
+    </form>
+    <div class="divider"></div>
+    <h3>新建房间 · 2–8 人</h3>
+    <p class="sub">{pack.title} · {ruleSummary(rulesFor(pack.rules))}</p>
+    <label class="check">
+      <input type="checkbox" id="fill" bind:checked={fill} />用电脑补足 8 台（{pack.rules?.format ===
+      'chase'
+        ? settings.pace + ' WPM'
+        : difficulties[settings.skill]}）
+    </label>
+    <button
+      data-go="create"
+      class={['btn', 'stretch', { primary: !invitedCode() }]}
+      disabled={connecting}
+      onclick={() => connect(false)}
+    >
+      {@html icon('group')}创建好友房
+    </button>
+    {#if publicRooms}<p class="sub">服务器会接收呼号、房主题库和比赛按键。请勿使用私人信息。</p>{/if}
+    {#if connecting}<p class="sub" role="status">正在连接房间…</p>{/if}
+  </div>
 {/if}

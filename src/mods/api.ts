@@ -5,7 +5,12 @@
 export type GameEvent =
   | { type: 'key'; key: string; wrong: boolean }
   | { type: 'count'; remaining: number }
-  | { type: 'pass' | 'win' | 'lose' | 'danger' | 'eliminated' }
+  | { type: 'pass' | 'win' | 'lose' | 'danger' }
+  | { type: 'eliminated'; name: string; id: string; pan: number; delay: number; self: boolean }
+  | { type: 'checkpoint'; stage: number; left: number }
+  | { type: 'rival'; pan: number; distance: number }
+  | { type: 'lead'; ahead: boolean }
+  | { type: 'overload'; rewind: number }
   | { type: 'reset' | 'joined' | 'start' }
 export interface ModContext {
   /** The display surface. Add a scoped class, never replace its Svelte children. */

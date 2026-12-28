@@ -1,7 +1,7 @@
 import { createRadio } from './radio.ts'
 import { bakedRadio } from './baked.ts'
 import { randomSource } from '../core/pack.ts'
-import skyUrl from '../../assets/squall.webp'
+import skyUrl from '../../assets/blackwater.webp'
 
 export interface Cabinet {
   dispose(): void
@@ -66,7 +66,7 @@ export function openView(preference = 1) {
     { signal },
   )
   const rand = randomSource(4365)
-  const rain = Array.from({ length: 200 }, () => ({
+  const rain = Array.from({ length: 260 }, () => ({
     x: rand(),
     y: rand(),
     v: rand() * 0.65 + 0.5,
@@ -108,15 +108,15 @@ export function openView(preference = 1) {
     h = window.innerHeight
     small = w / h < 1.025 || (w < 705 && h > 485)
     document.body.classList.toggle('narrow', small)
-    // Keep the lighthouse framed inside the fixed-width cabin on very wide monitors.
+    // Keep the rescue ship framed inside the fixed-width cabin on very wide monitors.
     const short = clamp((720 - h) / 300)
     const base = small ? Math.max(w / 960, h / 834) : Math.min(h / (900 - 176 * short), w / 1130)
     const compact = Math.max(0.45, Math.min((w - 34) / 404, (h - 93) / 414, 1.46))
     const center = small
       ? Math.min(h - 23 - 207 * compact, Math.max(66 + 207 * compact, h * 0.583))
       : h * 0.5
-    scale = base * (1 + zoom * (small ? 0.06 : 0.155))
-    tilt = small ? (center - h * 0.5) / scale - 55 : -31 * zoom
+    scale = base * (1 + zoom * (small ? 0.055 : 0.116))
+    tilt = small ? (center - h * 0.5) / scale - 55 : -17 * zoom
     screen.style.top = (small ? center : h * 0.5 + (72 + tilt) * scale) + 'px'
     screen.style.setProperty('--scale', String(small ? compact : scale))
     document.body.style.setProperty('--edge', 1150 * scale + 'px')
@@ -124,16 +124,14 @@ export function openView(preference = 1) {
     skyW = small
       ? Math.max(w * 1.05, h * 1.71)
       : Math.max(h * 1.71, Math.min(w * 1.024, base * 1650), base * 1510)
-    skyTop = small
-      ? -h * 0.02
-      : Math.min(-6, h * 0.5 - 487 * base - (skyW - 1638 * base) * 0.205 + short * 70 * base)
-    skyX = (w - skyW) * (small ? 0.8 : 0.5)
+    skyTop = small ? -h * 0.013 : Math.min(-6, h * 0.29 - skyW * 0.152)
+    skyX = (w - skyW) * (small ? 0.714 : 0.5)
     sky.style.width = skyW + 'px'
     sky.style.height = skyW / 3 + 'px'
     sky.style.left = skyX + 'px'
     sky.style.top = skyTop + 'px'
-    document.body.style.setProperty('--lamp-x', skyX + skyW * 0.788 + 'px')
-    document.body.style.setProperty('--lamp-y', skyTop + skyW * 0.0267 * 3 + 'px')
+    document.body.style.setProperty('--lamp-x', skyX + skyW * 0.675 + 'px')
+    document.body.style.setProperty('--lamp-y', skyTop + skyW * 0.09 + 'px')
     if (glass.width !== w || glass.height !== Math.ceil(h * 0.61)) {
       glass.width = w
       glass.height = Math.ceil(h * 0.61)

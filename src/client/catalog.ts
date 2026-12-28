@@ -6,7 +6,7 @@ import type { ClientMod } from '../mods/api.ts'
 const packs = import.meta.glob('../packs/**/*.json', { eager: true, import: 'default' })
 export const builtins = Object.values(packs)
   .map(parsePack)
-  .sort((a, b) => Number(b.id === 'north-coast') - Number(a.id === 'north-coast'))
+  .sort((a, b) => Number(b.id === 'distress') - Number(a.id === 'distress'))
 const modules = import.meta.glob<ClientMod>('../mods/**/*.mod.ts', { eager: true, import: 'default' })
 export const mods = Object.values(modules)
 

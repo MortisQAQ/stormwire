@@ -1,7 +1,10 @@
 import type { GameEvent } from '../mods/api.ts'
 import { Match, makeRoster, type Difficulty, type Player, type Snapshot } from '../core/match.ts'
 import { letter, type Pack } from '../core/pack.ts'
+import { applyChaseKey } from '../core/chase.ts'
+import { RaceSignals } from './signals.ts'
 import { correctedIndex } from '../core/rules.ts'
+import { protocol } from '../core/protocol.ts'
 import type { ConnectionRequest, InputMessage, Lobby, ToClient, ToServer } from '../core/protocol.ts'
 
 export interface ClientState {
@@ -30,6 +33,7 @@ export type SessionHooks = {
 // Predict only the local cursor and counters. The host owns places and transitions.
 export function echo(s: Snapshot, p: Player, key: string) {
   if (!canType(s, p)) return
+  if (s.gates) return applyChaseKey(p, s.text, s.rules, key !== s.text[p.index])
   if (key === s.text[p.index]) {
     p.index++
     p.total++
@@ -59,7 +63,7 @@ export class PlaySession {
   private pausedAt: number | null = null
   private lastCue = ''
   private inDanger = false
-  private alive = 0
+  private signals = new RaceSignals()
   private hooks: SessionHooks
   constructor(hooks: SessionHooks) {
     this.hooks = hooks
@@ -77,22 +81,20 @@ export class PlaySession {
     const me = this.player(s)
     const screen = screenFor(s, me, watching)
     const countdown = s.phase === 'ready' ? Math.max(1, Math.ceil((s.until - s.now) / 1000)) : 0
-    const cue = screen === 'result' ? 'result' : screen + '-' + s.round + '-' + countdown
+    this.signals.update(s, me, this.hooks.effect, screen)
+    const cue = screen === 'result' ? 'result' : screen + '-' + (s.gates ? 1 : s.round) + '-' + countdown
     if (cue !== this.lastCue) {
       if (screen === 'live') this.hooks.effect({ type: 'count', remaining: countdown })
       if (screen === 'pass') this.hooks.effect({ type: 'pass' })
       if (screen === 'result') this.hooks.effect({ type: s.winner === self ? 'win' : 'lose' })
       this.lastCue = cue
     }
-    const alive = s.racers.filter((r) => r.status !== 'out').length
-    if (screen === 'live' && alive < this.alive) this.hooks.effect({ type: 'eliminated' })
     const danger =
       screen === 'live' &&
       s.phase === 'live' &&
       (s.until - s.now <= 5000 || me.errors === s.rules.maxErrors - 1)
     if (danger && !this.inDanger) this.hooks.effect({ type: 'danger' })
     this.inDanger = danger
-    this.alive = alive
     // Svelte consumes immutable snapshots and never mutates the simulation.
     this.hooks.update({ ...this.state, match: { ...s, racers: s.racers.map((p) => ({ ...p })) } })
   }
@@ -103,14 +105,14 @@ export class PlaySession {
     this.state.watching = false
     this.lastCue = ''
     this.inDanger = false
-    this.alive = 0
+    this.signals = new RaceSignals()
   }
-  startSolo(pack: Pack, skill: Difficulty, seed: number, at: number) {
+  startSolo(pack: Pack, skill: Difficulty, seed: number, at: number, pace?: number) {
     if (this.socket) return
     this.state = initialState()
     this.resetRound()
     const players = makeRoster([{ id: this.state.self, name: 'You', bot: false }], true, seed)
-    this.solo = new Match(players, pack, skill, seed)
+    this.solo = new Match(players, pack, skill, seed, 0, pace)
     this.state.match = this.solo.s
     this.anchor = at
     this.hooks.effect({ type: 'start' })
@@ -152,7 +154,7 @@ export class PlaySession {
     const round = s.round
     this.advance(now)
     const p = this.player(s)
-    if (!canType(s, p) || s.round !== round) {
+    if (!canType(s, p) || (!s.gates && s.round !== round)) {
       if (this.solo) this.publish()
       return
     }
@@ -195,7 +197,7 @@ export class PlaySession {
       }
     }, 8000)
     ws.onopen = () => {
-      if (this.socket === ws) this.send(request)
+      if (this.socket === ws) this.send({ ...request, protocol })
     }
     ws.onmessage = (ev) => {
       if (this.socket !== ws) return
@@ -240,7 +242,9 @@ export class PlaySession {
           this.hooks.effect({ type: 'start' })
         }
         const s = (this.state.match = message.state)
-        this.pending = this.pending.filter((e) => e.seq > message.ack && e.round === s.round)
+        this.pending = this.pending.filter(
+          (e) => e.seq > message.ack && (s.gates || e.round === s.round),
+        )
         for (const k of this.pending) echo(s, this.player(s), k.key)
         this.publish()
         break

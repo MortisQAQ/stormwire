@@ -81,11 +81,14 @@ function monitorInput() {
   window.keys = []
   window.clips = []
   window.samples = []
+  window.breakers = []
   const start = AudioBufferSourceNode.prototype.start
   AudioBufferSourceNode.prototype.start = function (...args) {
     if (this.buffer) {
       const duration = this.buffer.duration
-      if (duration > 1 && duration < 2) window.samples.push(args[1])
+      if (Math.abs(duration - 1.54) < 0.01 && this.playbackRate.value >= 0.975)
+        window.samples.push(args[1])
+      if (Math.abs(duration - 1.717) < 0.01) window.breakers.push(args[0])
       if (this.loop) window.clips.push(duration)
     }
     return start.apply(this, args)
@@ -109,9 +112,186 @@ function monitorInput() {
   )
 }
 
+async function chase() {
+  const initialCount = connections.length
+  const p = await tab(game, { width: 1440, height: 810 }, monitorInput)
+  await action(p, 'skill')
+  await p.fill('#pace-range', '111')
+  await action(p, 'accept-pace')
+  await p.reload()
+  assert.match(await p.locator('.dial-label').innerText(), /111 WPM/)
+  const selectSpeed = () => p.locator('[data-go=pace][data-id="3"]')
+  await selectSpeed().click()
+  assert.equal(await selectSpeed().getAttribute('aria-pressed'), 'true')
+  await p.reload()
+  await p.waitForSelector('[data-go="pace"][data-id="3"][aria-pressed="true"]')
+  await p.evaluate(() => document.fonts.ready)
+  await shot(p, 'chase-home')
+  const sizes = [
+    [320, 640],
+    [390, 844],
+    [640, 800],
+    [800, 450],
+    [1024, 576],
+    [1440, 810],
+  ]
+  for (const [width, height] of sizes) {
+    await p.setViewportSize({ width, height })
+    await p.waitForTimeout(115)
+    assert.ok(
+      await p.evaluate(() => {
+        const rect = (s) => document.querySelector(s).getBoundingClientRect()
+        const intersect = (a, b) =>
+          a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+        const dial = rect('.tuner')
+        return !intersect(rect('.homecopy'), dial) && !intersect(rect('.baseline'), dial)
+      }),
+      'Pace buttons and title must not cover the actions at ' + width,
+    )
+    if (width === 390) await shot(p, 'chase-mobile')
+  }
+  await action(p, 'help')
+  assert.match(await p.locator('#modal').innerText(), /连对 20 字/)
+  await escape(p)
+  await pressEnter(p)
+  await p.waitForSelector('.chase.ready')
+  const text = await prompt(p)
+  assert.ok(text.length >= 600 && text.length < 700)
+  await p.keyboard.type('zzz')
+  assert.equal(await count(p), 0)
+  await live(p)
+  assert.equal(await p.locator('.station').count(), 8)
+  assert.equal(await p.locator('.gate').count(), 4)
+  const type = async (end, delay = 7) => {
+    const i = await count(p)
+    await p.keyboard.type(text.slice(i, end), { delay })
+    assert.equal(await count(p), end)
+    assert.equal(await p.locator('.current').textContent(), text[end])
+  }
+  await type(18, 35)
+  await p.keyboard.type(wrong(text[18]).repeat(2))
+  assert.equal(await p.locator('#lamps .off').count(), 2)
+  assert.equal(await count(p), 18)
+  await p.keyboard.type(wrong(text[18]))
+  assert.ok((await count(p)) >= 12 && (await count(p)) < 18)
+  assert.match(await p.locator('#guide').innerText(), /过载/)
+  await type(40)
+  await p.keyboard.type(wrong(text[40]))
+  await type(59)
+  assert.equal(await p.locator('#lamps .off').count(), 1)
+  await type(60)
+  assert.equal(await p.locator('#lamps .off').count(), 0)
+  await shot(p, 'chase-typing')
+  for (const [width, height] of sizes) {
+    await p.setViewportSize({ width, height })
+    await p.waitForTimeout(100)
+    assert.ok(
+      await p.evaluate(() => {
+        const q = (s) => document.querySelector(s)
+        const view = q('#monitor').getBoundingClientRect()
+        const nodes = document.querySelectorAll(
+          '.current,.station,.gate-status,.advantage,#timer,#lamps,#speed,#typed, .focus-row',
+        )
+        return (
+          [...nodes].every((n) => {
+            const r = n.getBoundingClientRect()
+            return (
+              r.top >= view.top - 1 &&
+              r.left >= view.left - 1 &&
+              r.right <= view.right + 1 &&
+              r.bottom <= view.bottom + 1
+            )
+          }) &&
+          q('#phrase').scrollWidth <= q('#phrase').clientWidth + 1 &&
+          q('.focus-row .current') !== null
+        )
+      }),
+      'Clipped game at ' + width,
+    )
+    assert.equal(await p.locator('.current').textContent(), text[60])
+    if (width === 390) await shot(p, 'chase-phone')
+  }
+  await escape(p)
+  const before = await p.locator('.chase').innerText()
+  await p.keyboard.type('zzz')
+  await p.waitForTimeout(350)
+  assert.equal(await p.locator('.chase').innerText(), before)
+  await escape(p)
+  for (let n = 1; n <= 3; n++) {
+    const i = text.indexOf(' ', Math.round((text.length * n) / 4) - 1) + 1
+    await type(i)
+    assert.equal(await p.locator('.chase').getAttribute('data-stage'), String(n + 1))
+    assert.equal(await p.locator('.station.out').count(), n * 2)
+    assert.equal(await prompt(p), text)
+    await p.keyboard.type(text[i])
+    assert.equal(await count(p), i + 1)
+    await shot(p, 'cut-' + n)
+    if (n === 3) {
+      await p.setViewportSize({ width: 320, height: 640 })
+      await p.waitForTimeout(160)
+      assert.equal(await p.locator('.headtohead .station:visible').count(), 2)
+      assert.ok(await p.locator('.duel-meter').isVisible())
+      await shot(p, 'duel-phone')
+      await p.setViewportSize({ width: 1440, height: 810 })
+    }
+  }
+  await p.keyboard.type(text.slice(await count(p)), { delay: 8 })
+  await p.waitForSelector('.result')
+  assert.match(await p.locator('.row.self').innerText(), /冠军/)
+  await p.waitForTimeout(350)
+  await shot(p, 'chase-finish')
+  const measured = await p.evaluate(() => ({
+    count: window.samples.length,
+    loops: window.clips.length,
+    dropouts: window.breakers,
+    keys: window.keys.sort((a, b) => a - b),
+  }))
+  assert.equal(measured.dropouts.length, 7)
+  assert.equal(measured.loops, 3)
+  assert.ok(measured.count >= text.length)
+  assert.equal(await p.locator('.standings .row').count(), 8)
+  assert.equal(connections.length, initialCount)
+  console.log('Long course verified, including recovery, rollover, pause and all seven reports.', {
+    characters: text.length,
+    median: measured.keys[Math.floor(measured.keys.length * 0.5)],
+    p95: measured.keys[Math.floor(measured.keys.length * 0.95)],
+  })
+  await p.close()
+}
+
+async function paceLink() {
+  const link = new URL(game)
+  link.searchParams.set('pace', '112')
+  const p = await tab(link.href, { width: 1024, height: 576 }, () => {
+    localStorage.setItem(
+      'stormwire:v1',
+      JSON.stringify({ skill: 2, selected: 'north-coast', edition: 2, quality: 0.65 }),
+    )
+  })
+  assert.match(await p.locator('.dial-label').innerText(), /112 WPM/)
+  assert.match(await p.locator('[data-go=packs]').innerText(), /风暴求救/)
+  await action(p, 'sound')
+  assert.match(await p.locator('.dial-label').innerText(), /112 WPM/)
+  await pressEnter(p)
+  const t = await live(p)
+  assert.ok(t.length > 600)
+  await p.keyboard.type(t.slice(0, 17), { delay: 55 })
+  await p.waitForTimeout(700)
+  assert.equal(await count(p), 17)
+  assert.equal(await p.locator('.current').textContent(), t[17])
+  await p.goto(game)
+  await p.waitForSelector('h1')
+  assert.match(await p.locator('[data-go=packs]').innerText(), /短波速练/)
+  assert.match(await p.locator('[data-go=skill]').innerText(), /强风/)
+  await p.close()
+  console.log('Pace link verified without changing the saved pack or speed')
+}
+
 async function offline() {
   const initialCount = connections.length
   const page = await tab(game, { width: 1440, height: 810 }, monitorInput)
+  await action(page, 'packs')
+  await page.locator('[data-go=choose][data-id="north-coast"]').click()
   await page.locator('[data-go="solo"]').waitFor()
   await page.waitForTimeout(420)
   await shot(page, 'title')
@@ -189,7 +369,7 @@ async function offline() {
     median: sound.keys[Math.floor(sound.keys.length * 0.5)],
     p95: sound.keys[Math.floor(sound.keys.length * 0.95)],
   })
-  assert.equal(sound.clips.length, 2, 'both weather and score must loop')
+  assert.equal(sound.clips.length, 3, 'weather, menu and race scores loop independently')
   assert.ok(sound.samples >= total - 3, 'mechanical samples must actually be used')
   await pressEnter(page)
   const again = await live(page)
@@ -235,7 +415,7 @@ async function workshop() {
     buffer: Buffer.from(JSON.stringify({ ...mod, script: 'no' })),
   })
   await page.waitForSelector('#notice:not(:empty)')
-  assert.equal(await page.locator('.pack').count(), 3)
+  assert.equal(await page.locator('.pack').count(), 4)
   await page.locator('.pack.selected [data-go="fork"]').click()
   assert.equal(await page.locator('#format').inputValue(), 'attrition')
   assert.equal(await page.locator('#correction').inputValue(), 'line')
@@ -263,9 +443,9 @@ async function workshop() {
   await action(page, 'packs')
   await page.locator('.pack.selected [data-go="remove"]').click()
   await action(page, 'confirm')
-  assert.equal(await page.locator('.pack').count(), 3)
+  assert.equal(await page.locator('.pack').count(), 4)
   await escape(page)
-  assert.match(await page.locator('[data-go="packs"]').innerText(), /风暴海岸/)
+  assert.match(await page.locator('[data-go="packs"]').innerText(), /风暴求救/)
   console.log('Workshop import, export, fork, editor, persistence, enforcement and removal passed')
   await page.close()
 }
@@ -273,7 +453,7 @@ async function workshop() {
 async function friends() {
   const host = website ? { url: website, close: async () => {} } : await hostGame()
   try {
-    const a = await tab(host.url, { width: 1024, height: 680 }, () => {
+    const a = await tab(host.url, { width: 1024, height: 576 }, () => {
       // Exercise the game's real copy button without changing the machine clipboard.
       Object.defineProperty(navigator, 'clipboard', {
         value: {
@@ -284,6 +464,16 @@ async function friends() {
       })
     })
     await action(a, 'friends')
+    assert.ok(
+      await a.evaluate(() =>
+        ['join', 'create'].every((id) => {
+          const r = document.querySelector('[data-go=' + id + ']').getBoundingClientRect()
+          const modal = document.querySelector('#modal').getBoundingClientRect()
+          return r.bottom <= modal.bottom && r.top >= modal.top
+        }),
+      ),
+    )
+    await shot(a, 'connect')
     await a.fill('#call', 'Alice')
     await action(a, 'create')
     const code = await a.locator('.code').innerText()
@@ -321,9 +511,10 @@ async function friends() {
     assert.equal(lineA, lineB)
     await b.keyboard.type(lineA.slice(0, 4))
     await a.waitForFunction(
-      () => document.querySelector('.racer:not(.self) .racer-name b')?.textContent !== '0%',
+      () => document.querySelector('.station:not(.self) .margin')?.textContent === '+4',
     )
-    await a.keyboard.type(lineA, { delay: 30 })
+    assert.ok(lineA.length >= 600)
+    await a.keyboard.type(lineA, { delay: 32 })
     await Promise.all([a.waitForSelector('.result'), b.waitForSelector('.result')])
     assert.match(await a.locator('.row.self').innerText(), /冠军/)
     assert.match(await b.locator('.row:not(.self)').innerText(), /Alice.*冠军/s)
@@ -446,6 +637,94 @@ async function layouts() {
   console.log('Mods, long prompts and standings verified in ' + sizes.length + ' viewport sizes')
 }
 
+// Optional, wall-clock check. The browser receives real key presses and the
+// match chooses its own seed. Losing the race is a valid outcome.
+async function realtime() {
+  const pace = Number(process.env.STORMWIRE_TYPING_WPM ?? 108)
+  const target = Number(process.env.STORMWIRE_RIVAL_WPM ?? 105)
+  assert.ok(Number.isInteger(pace) && pace >= 20 && pace <= 200)
+  assert.ok(Number.isInteger(target) && target >= 20 && target <= 160)
+  const p = await tab(game, { width: 1440, height: 810 }, monitorInput)
+  await action(p, 'skill')
+  await p.fill('#pace-range', String(target))
+  await action(p, 'accept-pace')
+  await pressEnter(p)
+  const text = await live(p)
+  const start = performance.now()
+  let due = start + 300
+  const base = 12000 / pace
+  let sign = 0,
+    leadChanges = 0,
+    close = 0,
+    observed = 0,
+    attempts = 0
+  const stamps = new Set([
+    Math.floor(text.length * 0.12),
+    Math.floor(text.length * 0.4),
+    Math.floor(text.length * 0.83),
+    text.length - 20,
+  ])
+  const sleepUntilDue = () => new Promise((r) => setTimeout(r, Math.max(0, due - performance.now())))
+  for (let i = 0; i < text.length; i++) {
+    await sleepUntilDue()
+    const state = await p.evaluate(() => {
+      const active = document.querySelector('.chase')
+      if (!active) return
+      const raw = active.querySelector('.station.tracked .margin')?.textContent || ''
+      return {
+        pos: parseInt(active.querySelector('#typed').textContent),
+        rank: Number(active.dataset.position),
+        delta: parseInt(raw.replace('−', '-')) || 0,
+      }
+    })
+    if (!state) break
+    assert.equal(state.pos, i)
+    if (performance.now() - start > 8000) {
+      observed++
+      if (Math.abs(state.delta) <= 10) close++
+      if (Math.abs(state.delta) >= 2) {
+        const leader = state.rank === 1 ? 1 : -1
+        if (sign && sign !== leader) leadChanges++
+        sign = leader
+      }
+    }
+    if (stamps.has(i)) await shot(p, 'realtime-' + i)
+    if ([29, 98, 120, 216, 336, 375, 426, 522, 590].includes(i)) {
+      await p.keyboard.press(wrong(text[i]))
+      due += base * 1.55
+      await sleepUntilDue()
+    }
+    await p.keyboard.press(text[i] === ' ' ? 'Space' : text[i])
+    due += base * (1 + 0.11 * Math.sin(i * 0.052) + 0.09 * Math.cos(i * 0.178))
+    attempts++
+  }
+  await p.waitForSelector('.result')
+  const seconds = (performance.now() - start) / 1000
+  await p.waitForTimeout(650)
+  const result = await p.locator('.endcopy').innerText()
+  const sound = await p.evaluate(() => ({
+    shots: window.breakers.length,
+    keys: window.keys.sort((a, b) => a - b),
+  }))
+  assert.ok(sound.shots > 0 && sound.shots <= 7)
+  assert.ok(attempts > 0)
+  await shot(p, 'realtime-result')
+  console.log('Real-time test', {
+    pace,
+    target,
+    characters: text.length,
+    attempts,
+    seconds: +seconds.toFixed(2),
+    leadChanges,
+    trackedWithinTen: Math.round((100 * close) / Math.max(1, observed)) + '%',
+    reports: sound.shots,
+    median: sound.keys[Math.floor(sound.keys.length * 0.5)],
+    p95: sound.keys[Math.floor(sound.keys.length * 0.95)],
+    result,
+  })
+  await p.close()
+}
+
 async function gpu() {
   const page = await tab(game, { width: 840, height: 500 }, () => {
     localStorage.setItem('stormwire:v1', JSON.stringify({ quality: 2, reduced: true }))
@@ -455,6 +734,14 @@ async function gpu() {
   const geometry = await page.locator('#rig').evaluate((canvas) => [canvas.width, canvas.height])
   assert.ok(geometry[0] > 300 && geometry[1] > 200)
   await shot(page, 'webgl')
+  await pressEnter(page)
+  const line = await live(page)
+  await page.keyboard.type(line.slice(0, 12))
+  assert.equal(await count(page), 12)
+  assert.equal(await page.locator('.current').textContent(), line[12])
+  await shot(page, 'webgl-race')
+  await escape(page)
+  await page.locator('#modal [data-go=exit]').click()
   await action(page, 'settings')
   await page.locator('#quality').selectOption('0.65')
   await page.waitForSelector('body:not(.online-gpu)')
@@ -464,7 +751,16 @@ async function gpu() {
   console.log('Forced WebGL2, energy-saving and renderer switching verified')
 }
 
-const cases = { offline, workshop, friends, layouts, ...(process.argv.includes('gpu') ? { gpu } : {}) }
+const cases = {
+  chase,
+  paceLink,
+  offline,
+  workshop,
+  friends,
+  layouts,
+  ...(process.argv.includes('gpu') ? { gpu } : {}),
+  ...(process.argv.includes('realtime') ? { realtime } : {}),
+}
 try {
   browser = await launch()
   console.log('Chromium', browser.version())

@@ -20,6 +20,20 @@
   } = $props()
   const win = $derived(s.winner === p.id)
   const still = $derived(s.phase !== 'over')
+  const margin = $derived.by(() => {
+    if (!s.gates) return ''
+    if (win) {
+      const runnerUp = s.racers.find((q) => q.place === 2)
+      if (!runnerUp?.cut) return '最后在线'
+      return runnerUp.cut.gap ? '领先 ' + runnerUp.cut.gap + ' 字' : '同进度胜出'
+    }
+    if (!p.cut) return ''
+    if (p.cut.tie)
+      return { misses: '同进度 · 错键较多', time: '同进度 · 对方先到', seat: '同分 · 按席位定序' }[
+        p.cut.tie
+      ]
+    return (p.place === 2 ? '落后 ' : '距安全线 ') + p.cut.gap + ' 字'
+  })
   const note = $derived(
     {
       errors: p.errors + ' 次失误，信号耗尽',
@@ -59,7 +73,13 @@
         {@html icon('out')}退出观战
       </button>
     </div>
-    <p id="observed">{s.phase === 'break' ? '下一轮即将开始' : s.text}</p>
+    <p id="observed">
+      {s.gates
+        ? '领跑 · ' + ranking(s)[0].name + '　' + ranking(s)[0].index + ' / ' + s.text.length + ' 字'
+        : s.phase === 'break'
+          ? '下一轮即将开始'
+          : s.text}
+    </p>
     <div id="observe-board">
       {#each ranking(s).filter((q) => s.order.includes(q.id)) as q (q.id)}
         <div class="row">
@@ -82,8 +102,20 @@
   <div class="result">
     <div class="endcopy">
       <div class={['eyebrow', { red: !win }]}>{win ? 'LAST STATION' : 'SIGNAL LOST'}</div>
-      <h2>{win ? '守住了最后的频段' : '你的电台已断讯'}</h2>
-      <p><b>第 {p.place} 名</b>　{win ? '最后一座在线电台' : note}</p>
+      <h2>
+        {win
+          ? '守住了最后的频段'
+          : s.gates && p.place === 2 && p.cut && p.cut.gap > 0 && p.cut.gap <= 10
+            ? '只差 ' + p.cut.gap + ' 字夺冠'
+            : '你的电台已断讯'}
+      </h2>
+      <p>
+        <b>第 {p.place} 名</b>　{s.gates
+          ? p.index + ' / ' + s.text.length + ' 字 · ' + (margin || note)
+          : win
+            ? '最后一座在线电台'
+            : note}
+      </p>
       {@render metrics()}
       <div class="bar">
         {#if !online}
@@ -102,10 +134,11 @@
         </button>
       </div>
     </div>
-    <div class="standings">
+    <div class={['standings', { course: !!s.gates }]}>
       <div class="boardtitle">
         {still ? (online ? '实时战况' : '出局时战况') : s.winner ? '本局排名' : '全员断讯'}<small>
-          ROUND {two(s.round)}
+          {s.gates ? 'STAGE' : 'ROUND'}
+          {two(s.round)}
         </small>
       </div>
       {#each ranking(s) as q, i (q.id)}
@@ -115,13 +148,15 @@
             {q.id === p.id ? '你' : q.name}{#if q.bot}<small>AI</small>{/if}
           </div>
           <span>
-            {q.id === s.winner
-              ? '冠军'
-              : q.status === 'out'
-                ? '第 ' + q.outAt + ' 轮出局'
-                : q.status === 'safe'
-                  ? '已晋级'
-                  : '在线'}
+            {s.gates
+              ? q.index + ' 字 · ' + (q.id === s.winner ? '冠军' : q.status === 'out' ? '断讯' : '在线')
+              : q.id === s.winner
+                ? '冠军'
+                : q.status === 'out'
+                  ? '第 ' + q.outAt + ' 轮出局'
+                  : q.status === 'safe'
+                    ? '已晋级'
+                    : '在线'}
           </span>
         </div>
       {/each}

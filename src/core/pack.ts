@@ -24,22 +24,29 @@ export function parsePack(raw: unknown): Pack {
     throw Error('id 需要 2–40 位小写字母、数字或短横线，以字母开头')
   if (typeof obj.title !== 'string' || !/^[\p{L}0-9 ._-]{1,24}$/u.test(obj.title) || !obj.title.trim())
     throw Error('名称只能含中英文、数字、空格、短横线、下划线和点，最多 24 字')
-  if (!Array.isArray(obj.lines) || obj.lines.length < 3 || obj.lines.length > 240)
-    throw Error('请准备 3–240 句不同的英文电文')
+  const rules = rulesFor(obj.rules)
+  const chase = rules.format === 'chase'
+  const low = chase ? 96 : 12
+  const high = chase ? 1200 : 76
+  if (!Array.isArray(obj.lines) || obj.lines.length < (chase ? 1 : 3) || obj.lines.length > 240)
+    throw Error(chase ? '至少准备一篇长电文，最多 240 篇' : '请准备 3–240 句不同的英文电文')
+  if (chase && new TextEncoder().encode(JSON.stringify(obj)).length > maxPackBytes)
+    throw Error('题库不能超过 32 KB')
   const lines = obj.lines.map((line, i) => {
     if (
       typeof line !== 'string' ||
-      line.length < 12 ||
-      line.length > 76 ||
+      line.length < low ||
+      line.length > high ||
       !/^[a-zA-Z]+(?: [a-zA-Z]+)+$/.test(line) ||
       line.split(' ').some((word) => word.length > 16)
     )
-      throw Error('第 ' + (i + 1) + ' 句需要 12–76 个英文字母和单空格，每个单词最多 16 字母')
+      throw Error(
+        '第 ' + (i + 1) + ' 段需要 ' + low + '–' + high + ' 个英文字母或空格，每个单词最多 16 字母',
+      )
     return line.toLowerCase()
   })
   if (new Set(lines).size !== lines.length) throw Error('题库中有重复的句子')
-  const rules = rulesFor(obj.rules)
-  const min = totalRounds(rules.format, 8)
+  const min = chase ? 1 : totalRounds(rules.format, 8)
   if (lines.length < min) throw Error('此赛制至少需要 ' + min + ' 句电文')
   return {
     version: 1,

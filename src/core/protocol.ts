@@ -9,6 +9,7 @@ export type Lobby = {
   rules: Rules
   fill: boolean
   skill: Difficulty
+  pace?: number
   people: Entrant[]
   playing: boolean
 }
@@ -20,9 +21,11 @@ export type ToClient =
 export const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export const basePort = 4317
 
-export type ConnectionRequest =
-  | { t: 'create'; name: string; pack: Pack; fill: boolean; skill: Difficulty }
+export const protocol = 2
+export type ConnectionRequest = { protocol?: number } & (
+  | { t: 'create'; name: string; pack: Pack; fill: boolean; skill: Difficulty; pace?: number }
   | { t: 'join'; name: string; code: string }
+)
 
 export type InputMessage = { t: 'type'; game: number; round: number; seq: number; key: string }
 export type ToServer = ConnectionRequest | InputMessage | { t: 'start' | 'leave' | 'return' }

@@ -1,5 +1,5 @@
 import { parsePack, parsePackFile, type Pack } from '../core/pack.ts'
-import { type Difficulty } from '../core/match.ts'
+import { isDifficulty, isPace, levels, type Difficulty } from '../core/bots.ts'
 import type { ClientMod } from '../mods/api.ts'
 
 export class Library {
@@ -9,6 +9,7 @@ export class Library {
   settings = {
     mods: {} as Record<string, boolean>,
     skill: 1 as Difficulty,
+    pace: levels[1] as number,
     muted: false,
     volume: 68,
     weather: 44,
@@ -31,10 +32,16 @@ export class Library {
             if (!this.all.some((old) => old.id === p.id)) this.custom.push(p)
           } catch {}
         }
-      if (this.all.some((p) => p.id === data.selected)) this.selected = data.selected
+      // Move the old default to the new campaign once. Retain explicit workshop choices.
+      if (
+        (data.edition === 2 || data.selected !== 'north-coast') &&
+        this.all.some((p) => p.id === data.selected)
+      )
+        this.selected = data.selected
       const s = this.settings
       for (const { id } of mods) if (typeof data.mods?.[id] === 'boolean') s.mods[id] = data.mods[id]
-      if ([0, 1, 2].includes(data.skill)) s.skill = data.skill
+      if (isDifficulty(data.skill)) s.skill = data.skill
+      s.pace = isPace(data.pace) ? data.pace : levels[s.skill]
       for (const v of ['muted', 'reduced'] as const) if (typeof data[v] === 'boolean') s[v] = data[v]
       for (const v of ['volume', 'weather', 'music'] as const)
         if (Number.isFinite(data[v])) s[v] = Math.min(100, Math.max(0, data[v]))
@@ -52,7 +59,7 @@ export class Library {
     try {
       localStorage.setItem(
         'stormwire:v1',
-        JSON.stringify({ ...this.settings, selected: this.selected, custom: this.custom }),
+        JSON.stringify({ ...this.settings, edition: 2, selected: this.selected, custom: this.custom }),
       )
       return true
     } catch {

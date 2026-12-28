@@ -44,6 +44,7 @@ const player = [
   'index.html',
   'host.cjs',
   'pack-example.json',
+  'chase-example.json',
   '启动联机.cmd',
   '启动局域网.cmd',
   '游玩说明.txt',

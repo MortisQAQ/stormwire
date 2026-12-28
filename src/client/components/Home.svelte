@@ -2,9 +2,17 @@
   import Radar from './Radar.svelte'
   import { icon } from '../icons.ts'
   import { totalRounds, rulesFor, ruleSummary } from '../../core/rules.ts'
+  import { difficulties, levels, type Difficulty } from '../../core/bots.ts'
   import type { Pack } from '../../core/pack.ts'
   import type { Actions } from '../ui.ts'
-  let { pack, skill, go }: { pack: Pack; skill: string; go: Actions['go'] } = $props()
+  let {
+    pack,
+    skill,
+    pace,
+    pick,
+    go,
+  }: { pack: Pack; skill: Difficulty; pace: number; pick: Actions['skill']; go: Actions['go'] } =
+    $props()
   const rules = $derived(rulesFor(pack.rules))
 </script>
 
@@ -12,7 +20,11 @@
   <div class="eyebrow">TYPING ROYALE</div>
   <h1>打字大逃杀</h1>
   <p class="subtitle">
-    <b>8</b> 座电台<i>/</i><b>{totalRounds(rules.format, 8)}</b> 轮淘汰<i>/</i>仅限英文
+    {#if rules.format === 'chase'}
+      <b>8</b> 台追逐<i>/</i>全程英文<i>/</i>领先累积
+    {:else}
+      <b>8</b> 座电台<i>/</i><b>{totalRounds(rules.format, 8)}</b> 轮淘汰<i>/</i>仅限英文
+    {/if}
   </p>
   <div class="bar">
     <button class="btn primary" data-go="solo" onclick={() => go('solo')}>
@@ -23,10 +35,31 @@
     </button>
   </div>
 </div>
-<Radar />
+<div class="tuner">
+  <Radar />
+  <div class="dial-label">
+    <span>对手配速</span>
+    <b>{rules.format === 'chase' ? pace + ' WPM' : '难度'}</b>
+  </div>
+  <div class="pace-grid" role="group" aria-label="对手配速">
+    {#each levels as level, i}
+      <button
+        data-go="pace"
+        data-id={i}
+        aria-pressed={rules.format === 'chase' ? pace === level : skill === i}
+        onclick={() => pick(i as Difficulty)}
+        aria-label={difficulties[i] + (rules.format === 'chase' ? ' ' + level + ' WPM' : '')}
+      >
+        {#if rules.format === 'chase'}<b>{level}</b>{/if}<span>{difficulties[i]}</span>
+      </button>
+    {/each}
+  </div>
+  <small>{rules.format === 'chase' ? '按你的英文打字速度选择' : '每轮对手都会加速'}</small>
+</div>
 <div class="baseline">
   <button class="textbtn" data-go="skill" onclick={() => go('skill')}>
-    {@html icon('level')}难度 <b>{skill}</b>{@html icon('swap')}
+    {@html icon('level')}{rules.format === 'chase' ? '调速' : '难度'}
+    <b>{rules.format === 'chase' ? pace + ' WPM' : difficulties[skill]}</b>{@html icon('swap')}
   </button>
   <button
     class="textbtn"

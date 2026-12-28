@@ -66,6 +66,72 @@ async function station() {
     key: (key) => send({ t: 'type', game: game.game, round: game.state.round, seq: ++seq, key }),
   }
 }
+async function longRoom() {
+  const passage = JSON.parse(await readFile('examples/riptide.json', 'utf8'))
+  const peers = await Promise.all(Array.from({ length: 8 }, () => station()))
+  const [captain, second] = peers
+  captain.send({
+    t: 'create',
+    name: 'Lead',
+    fill: false,
+    skill: 3,
+    pace: 112,
+    protocol: 2,
+    pack: passage,
+  })
+  await until(() => captain.room, 'long room')
+  const code = captain.room.code
+  second.send({ t: 'join', name: 'OldRelease', code })
+  await until(() => second.error, 'older client gets an update notice')
+  assert.match(second.error, /刷新/)
+  for (let i = 1; i < peers.length; i++) {
+    peers[i].send({ t: 'join', name: 'Boat' + i, protocol: 2, code })
+    await until(() => peers[i].room, 'versioned peer')
+  }
+  await until(() => peers.every((p) => p.room?.people.length === 8), 'long roster')
+  captain.send({ t: 'start' })
+  await until(() => peers.every((p) => p.state?.phase === 'live'), 'continuous course begins')
+  assert.ok(peers.every((p) => p.room.pace === 112))
+  const { text, gates, start } = captain.state
+  assert.deepEqual(text, passage.lines[0])
+  assert.equal(gates.length, 4)
+  for (let i = 1; i < 8; i++) for (const c of text.slice(0, 10 - i)) peers[i].key(c)
+  await until(() => peers.slice(1).every((p, i) => p.ack === 9 - i), 'initial inputs')
+  let sent = 0
+  for (let stage = 0; stage < 4; stage++) {
+    for (const key of text.slice(sent, gates[stage])) {
+      captain.key(key)
+      sent++
+      if (sent % 10 === 0) await new Promise((resolve) => setTimeout(resolve, 400))
+    }
+    const active = [6, 4, 2, 1][stage]
+    await until(
+      () => peers.every((p) => p.state.racers.filter((r) => r.status !== 'out').length === active),
+      'cut ' + stage,
+    )
+    assert.ok(
+      peers.every(
+        (p) => p.state.start === start && p.state.text === text && p.state.racers[0].index === sent,
+      ),
+    )
+    if (stage === 0) {
+      second.send({ t: 'type', game: captain.game, seq: 10, round: 1, key: text[9] })
+      await until(() => second.ack === 10, 'late input for previous sector')
+      assert.equal(second.state.racers[1].index, 10)
+    }
+  }
+  for (const p of peers) {
+    assert.equal(p.state.phase, 'over')
+    assert.equal(p.state.winner, captain.id)
+    assert.deepEqual(
+      p.state.racers.map((r) => r.place),
+      [1, 2, 3, 4, 5, 6, 7, 8],
+    )
+    assert.equal(p.state.racers[7].cut.gap, 2)
+    assert.equal(p.state.racers[1].cut.gap, text.length - 10)
+  }
+  console.log('Eight clients agreed on four live cuts, retained leads, delayed input and final margins.')
+}
 async function until(check, message) {
   const end = performance.now() + 15000
   while (!check()) {
@@ -141,6 +207,8 @@ try {
   console.log(
     'Eight peers agreed on a custom pack, rewind, first cut, leaves, rematch and sequence reset.',
   )
+  for (const ws of sockets) ws.close()
+  await longRoom()
 } finally {
   for (const ws of sockets) ws.terminate()
   await host.close()

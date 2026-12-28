@@ -123,11 +123,11 @@ p {
 #ocean {
   position: absolute;
   background-size: 100% 100%;
-  filter: saturate(0.83) brightness(0.93);
+  filter: saturate(0.97) brightness(0.98);
   transition: filter 0.5s;
 }
 #ocean.lit {
-  filter: brightness(1.39) saturate(0.76);
+  filter: brightness(1.22) saturate(0.87);
   transition-duration: 0.1s;
 }
 #lens {
@@ -137,7 +137,7 @@ p {
   top: calc(var(--lamp-y) - 5vw);
   height: 10vw;
   transform-origin: 100% 50%;
-  animation: sweep-beam 10s ease-in-out infinite;
+  animation: sweep-beam 14s ease-in-out infinite;
   clip-path: polygon(0 0, 100% 49%, 100% 51%, 0 100%);
   background: linear-gradient(
     90deg,

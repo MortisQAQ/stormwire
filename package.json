@@ -1,6 +1,6 @@
 {
   "name": "stormwire",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "A browser-based, English typing knockout at a storm-battered radio station",
   "private": true,
   "type": "module",
@@ -16,6 +16,7 @@
     "format": "prettier --write \"src/**/*.{svelte,ts,css,json}\" \"tests/**/*.{mjs,ts}\" \"tools/*.{mjs,ts}\" *.ts *.js index.html",
     "release": "npm run build && node tools/release.mjs",
     "balance": "node --import tsx tools/balance.ts",
+    "balance:chase": "node --import tsx tools/chase-balance.ts",
     "test:rooms": "node tests/rooms.mjs",
     "verify": "npm run check && npm test && npm run build && npm run test:rooms && npm run test:browser"
   },

@@ -1,3 +1,5 @@
+import distress from '../src/packs/distress.json'
+import { parsePack } from '../src/core/pack.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -153,8 +155,11 @@ test('seeded simulation gives identical results with large and small frame steps
       for (let count = 2; count <= 8; count++)
         for (let seed = 1; seed <= 12; seed++) {
           const roster = people(count).map((p) => ({ ...p, bot: true }))
-          const pack = { ...standard, rules: { format, onError, maxErrors: 1 + (seed % 5) } }
-          const skill = (seed % 3) as Difficulty
+          const pack = {
+            ...(format === 'chase' ? parsePack(distress) : standard),
+            rules: { format, onError, maxErrors: 1 + (seed % 5) },
+          }
+          const skill = (seed % 6) as Difficulty
           const a = new Match(roster, pack, skill, seed)
           const b = new Match(roster, pack, skill, seed)
           const rand = randomSource(seed)
@@ -171,5 +176,5 @@ test('seeded simulation gives identical results with large and small frame steps
           simulations++
         }
     }
-  assert.equal(simulations, 504)
+  assert.equal(simulations, 756)
 })

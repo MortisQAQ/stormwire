@@ -20,7 +20,8 @@
   let rules = $state<Rules>({ ...defaults })
   let fileInput = $state<HTMLInputElement>()
   let removing = $state<Pack>()
-  const minimum = $derived(totalRounds(rules.format, 8))
+  const chase = $derived(rules.format === 'chase')
+  const minimum = $derived(chase ? 1 : totalRounds(rules.format, 8))
   const placeholders = [
     'listen to the sea',
     'the boat is coming home',
@@ -79,9 +80,8 @@
           <i class="mark"></i>
           <div>
             <strong>{item.title}</strong><span>
-              {lib.builtin.includes(item) ? '内置' : '本地'} · {item.lines.length} 句 · {ruleSummary(
-                rulesFor(item.rules),
-              )}
+              {lib.builtin.includes(item) ? '内置' : '本地'} · {item.lines.length}
+              {item.rules?.format === 'chase' ? '篇' : '句'} · {ruleSummary(rulesFor(item.rules))}
             </span>
           </div>
         </button>
@@ -120,7 +120,9 @@
       </div>
     {/each}
   </div>
-  <div class="sample" lang="en">{pack.lines[0]}</div>
+  <div class="sample" lang="en">
+    {pack.lines[0].length > 86 ? pack.lines[0].slice(0, 82) + '…' : pack.lines[0]}
+  </div>
   <div class="bar">
     <button class="btn primary" data-go="editor" onclick={() => edit()}>＋ 新建题库</button>
     <button class="btn" data-go="import" onclick={() => fileInput?.click()}>
@@ -161,28 +163,36 @@
         </select>
       </label>
       <label>
-        打错时
+        {chase ? '过载时' : '打错时'}
         <select id="correction" bind:value={rules.onError}>
           {#each Object.entries(corrections) as [id, option]}<option value={id}>
-              {option.name}
+              {chase && id === 'line'
+                ? '回退 12 字'
+                : chase && id === 'word'
+                  ? '词首，最多 6 字'
+                  : option.name}
             </option>{/each}
         </select>
       </label>
       <label>
-        失误上限
+        {chase ? '信号格数' : '失误上限'}
         <select id="limit" bind:value={rules.maxErrors}>
           {#each [1, 2, 3, 4, 5] as count}<option value={count}>{count} 次</option>{/each}
         </select>
       </label>
     </div>
-    <label for="sentences">每行一句，至少 {minimum} 句</label>
+    <label for="sentences">{chase ? '每行一篇，至少一篇' : '每行一句，至少 ' + minimum + ' 句'}</label>
     <textarea
       id="sentences"
       lang="en"
       spellcheck="false"
-      placeholder={placeholders.join('\n')}
+      placeholder={chase
+        ? 'we are at the outer reef with one light and a little fuel left please keep the channel open until the boat arrives'
+        : placeholders.join('\n')}
       bind:value={lines}></textarea>
-    <p class="sub">每句 12–76 个字符，只用英文字母和单空格。每个单词不超过 16 个字母。</p>
+    <p class="sub">
+      {chase ? '每篇 96–1200' : '每句 12–76'} 个字符，只用英文字母和单空格。每个单词不超过 16 个字母。
+    </p>
     <div class="bar">
       <button type="button" class="btn" data-go="packs" onclick={() => actions.go('packs')}>返回</button>
       <button class="btn primary" data-go="savepack">保存并选用</button>

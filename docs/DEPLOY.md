@@ -15,7 +15,7 @@ npm test
 npm run build:pages
 ```
 
-未设置 `STORMWIRE_ROOM_URL` 时，好友房弹窗说明如何下载联机包。将 `.tmp/pages/` 中的 `index.html`、`.nojekyll` 和 `pack-example.json` 发布到静态站点即可。不要发布整个工作目录。离线与局域网安装包使用独立命令 `npm run release`，不会写入云端连接地址。
+未设置 `STORMWIRE_ROOM_URL` 时，好友房弹窗说明如何下载联机包。将 `.tmp/pages/` 中的 `index.html`、`.nojekyll`、`chase-example.json` 和 `pack-example.json` 发布到静态站点即可。不要发布整个工作目录。离线与局域网安装包使用独立命令 `npm run release`，不会写入云端连接地址。
 
 ## 配置自己的好友房
 
@@ -44,14 +44,14 @@ npm run build:pages
 
 ```powershell
 git worktree add --orphan -b gh-pages .tmp/site-branch
-Copy-Item -LiteralPath .tmp/pages/index.html,.tmp/pages/.nojekyll,.tmp/pages/pack-example.json -Destination .tmp/site-branch/
-git -C .tmp/site-branch add -- .nojekyll index.html pack-example.json
+Copy-Item -LiteralPath .tmp/pages/index.html,.tmp/pages/.nojekyll,.tmp/pages/pack-example.json,.tmp/pages/chase-example.json -Destination .tmp/site-branch/
+git -C .tmp/site-branch add -- .nojekyll index.html pack-example.json chase-example.json
 git -C .tmp/site-branch diff --cached --stat
 git -C .tmp/site-branch commit -m "Publish browser game"
 git -C .tmp/site-branch push -u origin gh-pages
 ```
 
-在仓库的 Settings → Pages 选择 Deploy from a branch、`gh-pages`、`/(root)` 并启用 HTTPS。[GitHub Pages 设置说明](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site)给出了完整步骤。后续更新只需重新构建、复制三个文件、提交和推送。更新房间代码时，单独部署 Worker。
+在仓库的 Settings → Pages 选择 Deploy from a branch、`gh-pages`、`/(root)` 并启用 HTTPS。[GitHub Pages 设置说明](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site)给出了完整步骤。后续更新只需重新构建、复制四个文件、提交和推送。更新房间代码时，单独部署 Worker。
 
 ## 验证
 
@@ -62,7 +62,7 @@ git -C .tmp/site-branch push -u origin gh-pages
 $env:STORMWIRE_TEST_URL = 'https://alice.github.io/game/'
 $env:STORMWIRE_TEST_WIRE = 'wss://my-game.my-subdomain.workers.dev/wire'
 npm run test:rooms
-npm run test:browser -- offline workshop friends
+npm run test:browser -- chase paceLink offline workshop friends
 ```
 
 `offline` 是单人流程测试的名字。设置页面 URL 后，这组测试会直接打开线上游戏。也可通过 `npx wrangler@4.161.0 dev --local` 在本地模拟 Worker，将测试服务地址改为其输出的 `ws://127.0.0.1:端口/wire`，保留配置允许的网页来源，单独运行 `npm run test:rooms`。

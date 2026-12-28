@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { openView } from '../art/view.ts'
-  import { difficulties } from '../core/match.ts'
+  import Chase from './components/Chase.svelte'
+  import { levels, isPace } from '../core/bots.ts'
+  import { raceView } from './course.ts'
   import { keyboard } from './keyboard.ts'
   import { Library, type Settings } from './library.ts'
   import { builtins, mods } from './catalog.ts'
@@ -24,23 +26,40 @@
   let view: ReturnType<typeof openView>
   let input: HTMLInputElement
   let alert: HTMLDivElement
-  let settings = $state.raw({ ...lib.settings })
-  let pack = $state.raw(lib.pack)
+  // A pace link previews the campaign for this visit. Keep the user's
+  // saved workshop selection and speed until they explicitly change them.
+  const requested = Number(new URLSearchParams(location.search).get('pace'))
+  const trial = isPace(requested) && !invitedCode()
+  let settings = $state.raw({ ...lib.settings, pace: trial ? requested : lib.settings.pace })
+  let pack = $state.raw(trial ? lib.builtin[0] : lib.pack)
   let client = $state.raw(initialState())
   let panel = $state<Panel>()
   let notice = $state('')
   let toast = $state('')
   let wrongKey = $state('')
+  let bulletin = $state('')
+  let bulletinAt: number | undefined
+  let dropped: string[] = []
+  function announce(message: string) {
+    bulletin = message
+    bulletinAt = undefined
+  }
   let renderer = $state('static')
   let clearToast = 0
   let missAt: number | undefined
   const s = $derived(client.match)
   const me = $derived(s?.racers.find((p) => p.id === client.self))
   const mode = $derived(s && me ? screenFor(s, me, client.watching) : undefined)
+  const race = $derived(s?.gates && me && mode === 'live' ? raceView(s, me) : undefined)
   const active = $derived(!!s && mode !== 'result')
   const session = new PlaySession({
     update: (next) => {
       client = next
+      dropped = []
+      if (bulletin && next.match) {
+        bulletinAt ??= next.match.now
+        if (next.match.now - bulletinAt > 1750) bulletin = ''
+      }
       if (wrongKey && next.match) {
         missAt ??= next.match.now
         if (next.match.now - missAt >= 680) wrongKey = ''
@@ -58,7 +77,7 @@
   }
   function apply(patch: Partial<Settings>) {
     Object.assign(lib.settings, patch)
-    settings = { ...lib.settings }
+    settings = { ...settings, ...patch }
     mix()
     audio.unlock()
     if ('reduced' in patch) {
@@ -144,7 +163,24 @@
         audio.danger()
         break
       case 'eliminated':
-        audio.dropout()
+        audio.dropout(event.pan, event.delay, event.self)
+        dropped.push(event.self ? '你' : event.name)
+        announce(dropped.join('、') + ' 断讯')
+        break
+      case 'checkpoint':
+        audio.relay(1, 0.26, 0.92, 0.36)
+        if (!dropped.length) announce('通过关闸 · 还剩 ' + event.left + ' 台')
+        break
+      case 'overload':
+        audio.overload()
+        announce('过载 · ' + (event.rewind ? '回退 ' + event.rewind + ' 字' : '信号复位'))
+        break
+      case 'lead':
+        audio.lead(event.ahead)
+        if (!dropped.length && !bulletin) announce(event.ahead ? '夺回领先' : '领先易主')
+        break
+      case 'rival':
+        audio.rival(event.pan, event.distance)
         break
       case 'joined':
       case 'start':
@@ -153,6 +189,7 @@
         wrongKey = ''
         input.blur()
         toast = ''
+        announce('')
         alert.getAnimations().forEach((animation) => animation.cancel())
         view.inGame(event.type === 'start')
         view.signal(0)
@@ -167,7 +204,7 @@
     // Three physical lamps indicate relative signal even for 1–5 mistake mods.
     const count = me.status === 'out' ? 3 : Math.floor((3 * me.errors) / s.rules.maxErrors)
     view?.signal(count)
-    audio.play(mode !== 'result', s.cutoff === 1)
+    audio.play(mode !== 'result' && (!!client.room || !panel), s.cutoff === 1, race?.pressure)
   })
   async function invite() {
     const room = client.room
@@ -201,6 +238,7 @@
           settings.skill,
           crypto.getRandomValues(new Uint32Array(1))[0],
           performance.now(),
+          settings.pace,
         )
         break
       case 'exit':
@@ -230,7 +268,7 @@
     apply,
     skill(d) {
       close()
-      apply({ skill: d })
+      apply({ skill: d, pace: levels[d] })
     },
     select(id) {
       const saved = lib.choose(id)
@@ -349,7 +387,11 @@
   <section id="content">
     {#if s && me && mode}
       {#if mode === 'live'}
-        <Race {s} p={me} online={!!client.room} {wrongKey} {modHint} />
+        {#if race}
+          <Chase {s} p={me} {race} {wrongKey} {modHint} {bulletin} />
+        {:else}
+          <Race {s} p={me} online={!!client.room} {wrongKey} {modHint} />
+        {/if}
       {:else}
         <Standings
           {s}
@@ -363,7 +405,7 @@
     {:else if client.room}
       <Lobby room={client.room} self={client.self} {go} />
     {:else}
-      <Home {pack} skill={difficulties[settings.skill]} {go} />
+      <Home {pack} skill={settings.skill} pace={settings.pace} pick={actions.skill} {go} />
     {/if}
   </section>
   <div id="alert" bind:this={alert} aria-hidden="true"></div>

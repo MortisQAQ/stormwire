@@ -54,6 +54,7 @@ const standalone = html.replace(
   () => '<template id="licenses">' + safe + '</template></body>',
 )
 await writeFile(output + '/index.html', standalone)
+await copyFile('examples/riptide.json', output + '/chase-example.json')
 if (pages) {
   await writeFile(output + '/.nojekyll', '')
   await copyFile('examples/cold-front.json', output + '/pack-example.json')

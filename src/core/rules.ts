@@ -4,6 +4,7 @@
  */
 export const formats = {
   knockout: { name: '减半淘汰', cutoff: (n: number) => Math.ceil(n / 2) },
+  chase: { name: '长波追逐', cutoff: (n: number) => (n <= 3 ? n - 1 : n - 2) },
   attrition: { name: '末位淘汰', cutoff: (n: number) => n - 1 },
 }
 export type Format = keyof typeof formats
@@ -57,6 +58,10 @@ export function roundTime(text: string) {
   return Math.max(23000, Math.round((text.length * 12000) / 13) + 3000)
 }
 export function ruleSummary(rule: Rules) {
+  if (rule.format === 'chase') {
+    const consequence = { retry: '原位补打', word: '回退至多 6 字', line: '回退至多 12 字' }
+    return '长波追逐 · ' + rule.maxErrors + ' 格信号 · ' + consequence[rule.onError]
+  }
   return (
     formats[rule.format].name +
     ' · ' +

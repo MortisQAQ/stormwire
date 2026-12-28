@@ -2,7 +2,8 @@
   import { tick, onMount } from 'svelte'
   import { mods } from '../catalog.ts'
   import { icon } from '../icons.ts'
-  import { difficulties, type Difficulty } from '../../core/match.ts'
+  import { difficulties, levels, minPace, maxPace, type Difficulty } from '../../core/bots.ts'
+  import { recoverAfter } from '../../core/chase.ts'
   import type { Pack } from '../../core/pack.ts'
   import { rulesFor, ruleSummary } from '../../core/rules.ts'
   import { dialogs, invitedCode, type Actions, type Panel } from '../ui.ts'
@@ -41,9 +42,15 @@
   const details = [
     '建议 15–25 WPM，适合熟悉键位和规则。',
     '建议 25–45 WPM，保持节奏，留意信号。',
-    '建议 45 WPM 以上，适合熟练的盲打选手。',
+    '建议 45–75 WPM，适合熟练的盲打选手。',
+    '建议 95–110 WPM，缩短停顿，保持准确。',
+    '建议 110–125 WPM，试着守住领先。',
+    '建议 125 WPM 以上，挑战高速冲刺。',
   ]
   const rules = $derived(rulesFor(pack.rules))
+  const selectedSkill = $derived(
+    rules.format === 'chase' ? levels.findIndex((v) => v === settings.pace) : settings.skill,
+  )
   const correctionText = {
     retry: '按光标补打正确字符',
     word: '从当前单词开头重打',
@@ -179,39 +186,86 @@
         </button>
       </div>
     {:else if panel === 'skill'}
+      {#if rules.format === 'chase'}
+        <div class="pace-setting">
+          <label for="pace-range">自定配速 · <strong>{settings.pace} WPM</strong></label>
+          <input
+            id="pace-range"
+            type="range"
+            min={minPace}
+            max={maxPace}
+            step="1"
+            value={settings.pace}
+            oninput={(e) => actions.apply({ pace: e.currentTarget.valueAsNumber })}
+          />
+          <button class="btn primary" data-go="accept-pace" onclick={close}>确定</button>
+        </div>
+      {/if}
       {#each difficulties as d, i}
         <button
-          class={['choice', { selected: settings.skill === i }]}
+          class={['choice', { selected: selectedSkill === i }]}
           data-go="difficulty"
           data-id={i}
           onclick={() => actions.skill(i as Difficulty)}
         >
           <div>
-            {d}
+            {d}{#if rules.format === 'chase'}
+              · {levels[i]} WPM{/if}
             <p>{details[i]}</p>
           </div>
-          {@html icon(settings.skill === i ? 'tick' : 'next')}
+          {@html icon(selectedSkill === i ? 'tick' : 'next')}
         </button>
       {/each}
-      <p class="sub">只影响电脑对手，所有电台使用同一段英文。</p>
+      <p class="sub">
+        只影响电脑对手。{rules.format === 'chase'
+          ? '数字为最快组的参考配速，实际速度有起伏。'
+          : '所有电台使用同一段英文。'}
+      </p>
     {:else if panel === 'help'}
       <p><strong>{pack.title}</strong> · {ruleSummary(rules)}</p>
-      <h3>01　抢先打完同一条电文</h3>
-      <p>
-        单人局有你和 7 名 AI 对手。{rules.format === 'knockout'
-          ? '每轮晋级人数减半，8 → 4 → 2 → 1，单数向上取整。'
-          : '每轮淘汰末位，直到只剩一人。'}好友房支持 2–8 人。
-      </p>
-      <h3>02　跟着橙色光标输入</h3>
-      <p>
-        倒计时后输入英文字母和空格，不分大小写。错键扣一格信号，<strong>
-          {correctionText[rules.onError]}
-        </strong>，不用退格。每轮错 {rules.maxErrors} 次出局，晋级后信号恢复。
-      </p>
-      <h3>03　守住频段</h3>
-      <p>
-        进度条上的小刻度标出你要超过的对手。名额满即结算。超时依次比较进度、失误数和到达时间，零进度淘汰。决胜轮率先完成，或成为仅剩的电台，即获胜。
-      </p>
+      {#if rules.format === 'chase'}
+        <h3>01　全程一篇电文</h3>
+        <p>
+          输入英文字母和空格，不分大小写。跟着金色光标打，输错直接补打。单人赛有 7 个 AI 对手，好友房支持
+          2–8 人。
+        </p>
+        <h3>02　领先者触发关闸</h3>
+        <p>
+          每到一根金色标杆，淘汰末位电台，8 → 6 → 4 → 2 → 1。<strong>
+            不要停，领先距离会保留。
+          </strong>同进度先比总失误，再比谁更早到达。最后两台抢先打完获胜。
+        </p>
+        <p>
+          绿色菱形是你，橙色三角标记对手的光标。落到淘汰区时，三角改为标记最后一名安全选手。底部 +5
+          代表对方比你快 5 字。
+        </p>
+        <h3>03　错键与过载</h3>
+        <p>
+          每次失误扣一格信号，连对 {recoverAfter} 字恢复一格。耗尽 {rules.maxErrors} 格时{rules.onError ===
+          'word'
+            ? '退到词首，最多回退 6 字'
+            : rules.onError === 'line'
+              ? '最多回退 12 字'
+              : '只需补打'}，随后信号充满。错键不会直接淘汰你。
+        </p>
+      {:else}
+        <h3>01　抢先打完同一条电文</h3>
+        <p>
+          单人局有你和 7 名 AI 对手。{rules.format === 'knockout'
+            ? '每轮晋级人数减半，8 → 4 → 2 → 1，单数向上取整。'
+            : '每轮淘汰末位，直到只剩一人。'}好友房支持 2–8 人。
+        </p>
+        <h3>02　跟着橙色光标输入</h3>
+        <p>
+          倒计时后输入英文字母和空格，不分大小写。错键扣一格信号，<strong>
+            {correctionText[rules.onError]}
+          </strong>，不用退格。每轮错 {rules.maxErrors} 次出局，晋级后信号恢复。
+        </p>
+        <h3>03　守住频段</h3>
+        <p>
+          进度条上的小刻度标出你要超过的对手。名额满即结算。超时依次比较进度、失误数和到达时间，零进度淘汰。决胜轮率先完成，或成为仅剩的电台，即获胜。
+        </p>
+      {/if}
       <p class="sub">WPM 按每 5 个正确字符为一词计算。单人局按 Esc 暂停，联机时比赛持续进行。</p>
       <button class="btn primary stretch" data-go="close" onclick={close}>明白了</button>
     {:else if panel === 'packs' || panel === 'editor' || panel === 'remove'}

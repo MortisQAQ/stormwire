@@ -1,3 +1,5 @@
+import { protocol } from '../core/protocol.ts'
+import { isDifficulty, isPace } from '../core/bots.ts'
 import { Match, makeRoster, type Difficulty } from '../core/match.ts'
 import { parsePack, letter, type Pack } from '../core/pack.ts'
 import { rulesFor } from '../core/rules.ts'
@@ -32,6 +34,7 @@ interface Room {
   peers: Peer[]
   fill: boolean
   skill: Difficulty
+  pace?: number
   match?: Match
   touched: number
   ended?: number
@@ -63,6 +66,7 @@ export function createRoomHub(clock: () => number) {
       rules: rulesFor(r.pack.rules),
       fill: r.fill,
       skill: r.skill,
+      pace: r.pace,
       playing: !!r.match,
       people: r.peers.map((p) => ({ id: p.id, name: p.name, bot: false })),
     }
@@ -134,13 +138,16 @@ export function createRoomHub(clock: () => number) {
           peers: [],
           pack,
           fill: data.fill === true,
-          skill: data.skill === 0 || data.skill === 2 ? data.skill : 1,
+          skill: isDifficulty(data.skill) ? data.skill : 1,
+          pace: pack.rules?.format === 'chase' && isPace(data.pace) ? data.pace : undefined,
         }
         rooms.set(room.code, room)
       } else {
         if (typeof data.code !== 'string') return warn(p, '请输入 5 位房间码')
         const target = rooms.get(data.code)
         if (!target) return warn(p, '找不到该房间，请检查房间码')
+        if ((target.pack.rules?.format === 'chase' || target.skill > 2) && data.protocol !== protocol)
+          return warn(p, '这个房间使用新版赛制，请刷新游戏后重新加入')
         if (target.match) return warn(p, '该房间的比赛还没有结束')
         if (target.peers.length >= 8) return warn(p, '这间电台已满')
         const name = data.name.toLowerCase()
@@ -167,7 +174,7 @@ export function createRoomHub(clock: () => number) {
       for (const q of r.peers) q.ack = 0
       r.ended = undefined
       r.game++
-      r.match = new Match(list, r.pack, r.skill, seed, now)
+      r.match = new Match(list, r.pack, r.skill, seed, now, r.pace)
       lobby(r)
       broadcast(r)
       return

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { levels, difficulties } from '../../core/bots.ts'
   import { icon } from '../icons.ts'
   import type { Lobby } from '../../core/protocol.ts'
   import { ruleSummary } from '../../core/rules.ts'
@@ -47,7 +48,10 @@
         : waiting
           ? '至少需要两位玩家'
           : room.fill
-            ? '其余席位由电脑补足'
+            ? '补 AI · ' +
+              (room.rules.format === 'chase'
+                ? (room.pace ?? levels[room.skill]) + ' WPM'
+                : difficulties[room.skill])
             : '所有人已就绪'}
     </div>
     <button class="textbtn" data-go="exit" onclick={() => go('exit')}>

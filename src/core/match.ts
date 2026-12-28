@@ -1,7 +1,8 @@
 import { chooseLines, letter, randomSource, type Pack } from './pack.ts'
 import { correctedIndex, rulesFor, quota, totalRounds, roundTime, type Rules } from './rules.ts'
 
-import { planBot, type Difficulty, type Strike } from './bots.ts'
+import { applyChaseKey, courseGates, courseLimit } from './chase.ts'
+import { planBot, planChase, isPace, presetFor, type Difficulty, type Strike } from './bots.ts'
 export { difficulties, type Difficulty } from './bots.ts'
 export type Phase = 'ready' | 'live' | 'break' | 'over'
 export type Status = 'typing' | 'safe' | 'out'
@@ -19,9 +20,14 @@ export interface Player extends Entrant {
   place: number
   total: number
   misses: number
+  streak: number
+  surges: number
   elapsed: number
   touched: number
   outAt: number
+  /** Frozen when the player misses a cut. The qualifying cursor can
+   * continue forward, including while a spectator is watching. */
+  cut?: { gap: number; tie?: 'misses' | 'time' | 'seat' }
 }
 export interface Snapshot {
   rules: Rules
@@ -36,6 +42,7 @@ export interface Snapshot {
   racers: Player[]
   now: number
   winner: string
+  gates?: number[]
 }
 export const introMs = 2700
 export const intermissionMs = 3000
@@ -82,7 +89,8 @@ export function ranking(s: Snapshot) {
       if (a.status === b.status) return a.place - b.place
       return a.status === 'safe' ? -1 : 1
     }
-    return b.index - a.index || a.errors - b.errors || a.touched - b.touched
+    const missed = s.gates ? a.misses - b.misses : a.errors - b.errors
+    return b.index - a.index || missed || a.touched - b.touched
   })
 }
 
@@ -105,19 +113,24 @@ export class Match {
   private queue: Strike[] = []
   private cursor = 0
   private readonly skill: Difficulty
+  private readonly pace?: number
 
-  constructor(players: Entrant[], pack: Pack, skill: Difficulty, seed: number, at = 0) {
+  constructor(players: Entrant[], pack: Pack, skill: Difficulty, seed: number, at = 0, pace?: number) {
     if (
       players.length < 2 ||
       players.length > 8 ||
       new Set(players.map((p) => p.id)).size !== players.length
     )
       throw Error('A race needs 2 to 8 unique players')
-    this.skill = skill
     this.rng = randomSource(seed)
     const rules = rulesFor(pack.rules)
     const rounds = totalRounds(rules.format, players.length)
-    this.prompts = chooseLines(pack, rounds, this.rng)
+    const chase = rules.format === 'chase'
+    this.pace = chase && isPace(pace) ? pace : undefined
+    this.skill = this.pace === undefined ? skill : presetFor(this.pace)
+    this.prompts = chase
+      ? [pack.lines[Math.floor(this.rng() * pack.lines.length)]]
+      : chooseLines(pack, rounds, this.rng)
     this.s = {
       round: 0,
       rounds,
@@ -130,6 +143,7 @@ export class Match {
       order: [],
       now: at,
       winner: '',
+      ...(chase ? { gates: courseGates(this.prompts[0], rounds) } : {}),
       racers: players.map((p) => ({
         ...p,
         index: 0,
@@ -139,6 +153,8 @@ export class Match {
         place: 0,
         total: 0,
         misses: 0,
+        streak: 0,
+        surges: 0,
         elapsed: 0,
         touched: 0,
         outAt: 0,
@@ -161,9 +177,15 @@ export class Match {
     s.rounds = s.round + totalRounds(s.rules.format, active.length) - 1
     this.queue = []
     this.cursor = 0
+    let lane = 0
     for (const p of active) {
       Object.assign(p, { errors: 0, index: 0, status: 'typing', place: 0, touched: s.start })
-      if (p.bot) this.queue.push(...planBot(p.id, s, this.skill, this.rng))
+      if (p.bot)
+        this.queue.push(
+          ...(s.gates
+            ? planChase(p.id, s, this.skill, this.rng, lane++, this.pace)
+            : planBot(p.id, s, this.skill, this.rng)),
+        )
     }
     this.queue.sort((a, b) => a.at - b.at)
   }
@@ -209,13 +231,48 @@ export class Match {
       this.finish(at)
       return
     }
+    if (s.gates) {
+      const lead = Math.max(...alive.map((p) => p.index))
+      if (lead >= s.gates[s.round - 1]) this.cutCourse(at, false)
+      return
+    }
     if (s.phase === 'break') return
     if (alive.filter((p) => p.status === 'safe').length >= s.cutoff) {
       for (const p of ranking(s).reverse()) if (p.status === 'typing') this.remove(p, 'slow', at)
       this.finish(at)
     } else if (alive.length <= s.cutoff) this.finish(at)
   }
+  private cutCourse(at: number, expired: boolean) {
+    const s = this.s
+    const standings = ranking(s).filter((p) => p.status !== 'out')
+    const last = expired || s.round === s.gates!.length
+    const keep = last ? (standings[0]?.index ? 1 : 0) : s.cutoff
+    const boundary = standings[keep - 1]
+    for (let i = standings.length - 1; i >= keep; i--) {
+      const loser = standings[i]
+      if (boundary) {
+        const gap = boundary.index - loser.index
+        loser.cut = gap
+          ? { gap }
+          : {
+              gap,
+              tie:
+                boundary.misses !== loser.misses
+                  ? 'misses'
+                  : boundary.touched !== loser.touched
+                    ? 'time'
+                    : 'seat',
+            }
+      }
+      this.remove(loser, expired ? 'timeout' : 'slow', at)
+    }
+    if (last) return this.finish(at)
+    // A gate is a cut, not a restart. Preserve cursor, streaks, clock and bot queue.
+    s.round++
+    s.cutoff = quota('chase', s.cutoff)
+  }
   private expire(at: number) {
+    if (this.s.gates) return this.cutCourse(at, true)
     const s = this.s
     const order = ranking(s).filter((p) => p.status !== 'out')
     for (let i = order.length - 1; i >= 0; i--) {
@@ -227,6 +284,12 @@ export class Match {
   private strike(p: Player, wrong: boolean, at: number) {
     const s = this.s
     if (s.phase !== 'live' || p.status !== 'typing') return
+    if (s.gates) {
+      applyChaseKey(p, s.text, s.rules, wrong)
+      if (!wrong) p.touched = at
+      this.check(at)
+      return
+    }
     if (wrong) {
       p.errors++
       p.misses++
@@ -265,7 +328,7 @@ export class Match {
       } else if (at < s.until) break
       else if (s.phase === 'ready') {
         s.phase = 'live'
-        s.until = s.start + roundTime(s.text)
+        s.until = s.start + (s.gates ? courseLimit(s.text, this.skill === 0) : roundTime(s.text))
       } else this.begin(s.until)
     }
     s.now = at
@@ -276,7 +339,10 @@ export class Match {
     if (!input || at < s.now || !Number.isFinite(at)) return 'ignored'
     this.advance(at)
     const p = s.racers.find((p) => p.id === id)
-    if (!p || s.round !== round || s.phase !== 'live' || p.status !== 'typing') return 'ignored'
+    // Older in-flight inputs during a continuous course still belong to the same text.
+    const sameText =
+      s.round === round || (s.gates && Number.isInteger(round) && round >= 1 && round < s.round)
+    if (!p || !sameText || s.phase !== 'live' || p.status !== 'typing') return 'ignored'
     const wrong = s.text[p.index] !== input
     this.strike(p, wrong, at)
     return wrong ? 'miss' : 'hit'
