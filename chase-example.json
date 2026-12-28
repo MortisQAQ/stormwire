@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "riptide",
+  "title": "近岸冲刺",
+  "lang": "en",
+  "rules": {
+    "format": "chase",
+    "onError": "word",
+    "maxErrors": 3
+  },
+  "lines": [
+    "one lantern is still swinging beneath the pier follow the white rope and keep your eyes on the rocks we have a line across the channel and we are coming for you now"
+  ]
+}
