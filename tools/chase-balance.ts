@@ -2,10 +2,15 @@
  * are excluded from proximity counts to avoid giving credit for a tied start.
  */
 import source from '../src/packs/distress.json'
+import midwatch from '../src/packs/midwatch.json'
 import { parsePack, randomSource } from '../src/core/pack.ts'
 import { Match, makeRoster, type Difficulty } from '../src/core/match.ts'
 import { levels } from '../src/core/bots.ts'
-const pack = parsePack(source)
+const packId = process.argv[3] ?? source.id
+const selected = [source, midwatch].find((entry) => entry.id === packId)
+if (!selected) throw Error('Choose distress or midwatch')
+const pack = parsePack(selected)
+console.log('Campaign:', pack.id)
 const trials = Number(process.argv[2] || 80)
 if (!Number.isInteger(trials) || trials < 1 || trials > 1000) throw Error('Use 1–1000 trials per row')
 

@@ -5,6 +5,7 @@
   import { difficulties, levels, type Difficulty } from '../../core/bots.ts'
   import type { Pack } from '../../core/pack.ts'
   import type { Actions } from '../ui.ts'
+  import { passageLengths } from '../course.ts'
   let {
     pack,
     skill,
@@ -14,6 +15,8 @@
   }: { pack: Pack; skill: Difficulty; pace: number; pick: Actions['skill']; go: Actions['go'] } =
     $props()
   const rules = $derived(rulesFor(pack.rules))
+  const lengths = $derived(passageLengths(pack))
+  const seconds = $derived(Math.round((lengths.average * 12) / pace))
 </script>
 
 <div class="homecopy">
@@ -21,7 +24,7 @@
   <h1>打字大逃杀</h1>
   <p class="subtitle">
     {#if rules.format === 'chase'}
-      <b>8</b> 台追逐<i>/</i>全程英文<i>/</i>领先累积
+      <b>8</b> 台追逐<i>/</i>英文约 {lengths.average} 字<i>/</i>领先累积
     {:else}
       <b>8</b> 座电台<i>/</i><b>{totalRounds(rules.format, 8)}</b> 轮淘汰<i>/</i>仅限英文
     {/if}
@@ -54,7 +57,13 @@
       </button>
     {/each}
   </div>
-  <small>{rules.format === 'chase' ? '按你的英文打字速度选择' : '每轮对手都会加速'}</small>
+  <small>
+    {#if rules.format === 'chase'}
+      按此配速打完约 {seconds >= 60 ? Math.floor(seconds / 60) + ' 分 ' : ''}{seconds % 60} 秒
+    {:else}
+      每轮对手都会加速
+    {/if}
+  </small>
 </div>
 <div class="baseline">
   <button class="textbtn" data-go="skill" onclick={() => go('skill')}>

@@ -263,6 +263,7 @@ async function paceLink() {
   const link = new URL(game)
   link.searchParams.set('pace', '112')
   const p = await tab(link.href, { width: 1024, height: 576 }, () => {
+    if (localStorage.getItem('stormwire:v1')) return
     localStorage.setItem(
       'stormwire:v1',
       JSON.stringify({ skill: 2, selected: 'north-coast', edition: 2, quality: 0.65 }),
@@ -279,12 +280,91 @@ async function paceLink() {
   await p.waitForTimeout(700)
   assert.equal(await count(p), 17)
   assert.equal(await p.locator('.current').textContent(), t[17])
+  link.searchParams.set('pack', 'midwatch')
+  await p.goto(link.href)
+  assert.match(await p.locator('[data-go=packs]').innerText(), /深海长局/)
+  assert.match(await p.locator('.subtitle').innerText(), /986 字/)
+  assert.match(await p.locator('.dial-label').innerText(), /112 WPM/)
+  for (const [width, height] of [
+    [320, 640],
+    [390, 844],
+    [800, 450],
+    [1024, 576],
+  ]) {
+    await p.setViewportSize({ width, height })
+    await action(p, 'packs')
+    await p.waitForSelector('.pack.selected .use:focus')
+    assert.ok(
+      await p.evaluate(() => {
+        const modal = document.querySelector('#modal')
+        const box = modal.getBoundingClientRect()
+        const actions = [...modal.querySelectorAll('.sample + .bar button')]
+        return (
+          actions.length === 2 &&
+          modal.scrollWidth <= modal.clientWidth + 1 &&
+          actions.every(
+            (button) =>
+              button.getBoundingClientRect().bottom <= box.bottom + 1 &&
+              button.scrollWidth <= button.clientWidth + 1,
+          )
+        )
+      }),
+      'Workshop actions must fit at ' + width,
+    )
+    if (width === 320) await shot(p, 'workshop-narrow')
+    await escape(p)
+  }
+  await action(p, 'sound')
+  await pressEnter(p)
+  const long = await live(p)
+  assert.ok(long.length >= 850 && long.length <= 1100)
+  await p.keyboard.type(long.slice(0, 17), { delay: 55 })
+  assert.equal(await count(p), 17)
+  link.searchParams.delete('pace')
+  link.searchParams.set('pack', 'unknown')
+  await p.goto(link.href)
+  assert.match(await p.locator('[data-go=packs]').innerText(), /短波速练/)
   await p.goto(game)
   await p.waitForSelector('h1')
   assert.match(await p.locator('[data-go=packs]').innerText(), /短波速练/)
   assert.match(await p.locator('[data-go=skill]').innerText(), /强风/)
   await p.close()
-  console.log('Pace link verified without changing the saved pack or speed')
+  console.log('Both preview distances verified without changing the saved pack or speed')
+}
+
+async function workshopUpgrade() {
+  const p = await tab(game, { width: 390, height: 844 }, () => {
+    if (localStorage.getItem('stormwire:v1')) return
+    const local = {
+      id: 'midwatch',
+      version: 1,
+      title: '本地存稿',
+      lang: 'en',
+      lines: ['carry the lamp', 'please watch the tide', 'take a rope with you to the harbor'],
+    }
+    localStorage.setItem(
+      'stormwire:v1',
+      JSON.stringify({
+        edition: 2,
+        selected: local.id,
+        custom: [local, { ...local, id: 'midwatch-local-1', title: '其他存稿' }],
+      }),
+    )
+  })
+  for (let i = 0; i < 2; i++) {
+    assert.match(await p.locator('[data-go=packs]').innerText(), /本地存稿/)
+    await action(p, 'packs')
+    assert.match(await p.locator('[data-id=midwatch]').innerText(), /898–1075 字/)
+    assert.match(await p.locator('[data-id=midwatch-local-1]').innerText(), /其他存稿/)
+    assert.match(await p.locator('.pack.selected').innerText(), /本地存稿/)
+    await escape(p)
+    if (i === 0) {
+      await action(p, 'sound')
+      await p.reload()
+    }
+  }
+  await p.close()
+  console.log('Local workshop copies survive a new built-in pack with the same ID')
 }
 
 async function offline() {
@@ -393,6 +473,8 @@ async function workshop() {
   await page.locator('#quality').selectOption('0.65')
   await escape(page)
   await action(page, 'packs')
+  const included = await page.locator('.pack').count()
+  assert.ok(included >= 4)
   await page.locator('#pack-file').setInputFiles('examples/cold-front.json')
   await page.waitForSelector('#modal', { state: 'detached' })
   await page.reload()
@@ -404,6 +486,15 @@ async function workshop() {
   assert.equal(await page.locator('#quality').inputValue(), '0.65')
   await escape(page)
   await action(page, 'packs')
+  await page.waitForSelector('.pack.selected .use:focus')
+  assert.ok(
+    await page.evaluate(() => {
+      const box = document.querySelector('.radio-list').getBoundingClientRect()
+      const selected = document.querySelector('.pack.selected').getBoundingClientRect()
+      return selected.top >= box.top - 1 && selected.bottom <= box.bottom + 1
+    }),
+    'Reopening the workshop should reveal the selected pack',
+  )
   await shot(page, 'workshop')
   const downloaded = page.waitForEvent('download')
   await page.locator('.pack.selected [data-go="export"]').click()
@@ -415,7 +506,7 @@ async function workshop() {
     buffer: Buffer.from(JSON.stringify({ ...mod, script: 'no' })),
   })
   await page.waitForSelector('#notice:not(:empty)')
-  assert.equal(await page.locator('.pack').count(), 4)
+  assert.equal(await page.locator('.pack').count(), included + 1)
   await page.locator('.pack.selected [data-go="fork"]').click()
   assert.equal(await page.locator('#format').inputValue(), 'attrition')
   assert.equal(await page.locator('#correction').inputValue(), 'line')
@@ -443,7 +534,7 @@ async function workshop() {
   await action(page, 'packs')
   await page.locator('.pack.selected [data-go="remove"]').click()
   await action(page, 'confirm')
-  assert.equal(await page.locator('.pack').count(), 4)
+  assert.equal(await page.locator('.pack').count(), included + 1)
   await escape(page)
   assert.match(await page.locator('[data-go="packs"]').innerText(), /风暴求救/)
   console.log('Workshop import, export, fork, editor, persistence, enforcement and removal passed')
@@ -463,6 +554,8 @@ async function friends() {
         },
       })
     })
+    await action(a, 'packs')
+    await a.locator('[data-go=choose][data-id=midwatch]').click()
     await action(a, 'friends')
     assert.ok(
       await a.evaluate(() =>
@@ -513,7 +606,7 @@ async function friends() {
     await a.waitForFunction(
       () => document.querySelector('.station:not(.self) .margin')?.textContent === '+4',
     )
-    assert.ok(lineA.length >= 600)
+    assert.ok(lineA.length >= 850 && lineA.length <= 1100)
     await a.keyboard.type(lineA, { delay: 32 })
     await Promise.all([a.waitForSelector('.result'), b.waitForSelector('.result')])
     assert.match(await a.locator('.row.self').innerText(), /冠军/)
@@ -689,7 +782,7 @@ async function realtime() {
       }
     }
     if (stamps.has(i)) await shot(p, 'realtime-' + i)
-    if ([29, 98, 120, 216, 336, 375, 426, 522, 590].includes(i)) {
+    if ([29, 98, 120, 216, 336, 375, 426, 522, 590, 684, 719, 816, 878, 954, 1008, 1050].includes(i)) {
       await p.keyboard.press(wrong(text[i]))
       due += base * 1.55
       await sleepUntilDue()
@@ -754,6 +847,7 @@ async function gpu() {
 const cases = {
   chase,
   paceLink,
+  workshopUpgrade,
   offline,
   workshop,
   friends,

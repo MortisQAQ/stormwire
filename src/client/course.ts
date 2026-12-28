@@ -1,4 +1,14 @@
 import { ranking, type Snapshot, type Player } from '../core/match.ts'
+import type { Pack } from '../core/pack.ts'
+
+/** The pack parser guarantees a nonempty list of ASCII passages. */
+export function passageLengths(pack: Pack) {
+  const sizes = pack.lines.map((line) => line.length)
+  const min = Math.min(...sizes)
+  const max = Math.max(...sizes)
+  const average = Math.round(sizes.reduce((sum, size) => sum + size, 0) / sizes.length)
+  return { average, range: min === max ? String(min) : min + '–' + max }
+}
 
 /** Split on actual spaces, including the space at the end of a row in its
  * input range. Cursor offsets always refer to the unmodified passage. */

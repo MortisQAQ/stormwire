@@ -26,12 +26,14 @@
   let view: ReturnType<typeof openView>
   let input: HTMLInputElement
   let alert: HTMLDivElement
-  // A pace link previews the campaign for this visit. Keep the user's
-  // saved workshop selection and speed until they explicitly change them.
-  const requested = Number(new URLSearchParams(location.search).get('pace'))
-  const trial = isPace(requested) && !invitedCode()
+  // Links only preview built-in content. Room invitations take priority.
+  const params = new URLSearchParams(location.search)
+  const invited = invitedCode()
+  const requested = Number(params.get('pace'))
+  const trial = isPace(requested) && !invited
+  const preview = invited ? undefined : lib.builtin.find((p) => p.id === params.get('pack'))
   let settings = $state.raw({ ...lib.settings, pace: trial ? requested : lib.settings.pace })
-  let pack = $state.raw(trial ? lib.builtin[0] : lib.pack)
+  let pack = $state.raw(preview ?? (trial ? lib.builtin[0] : lib.pack))
   let client = $state.raw(initialState())
   let panel = $state<Panel>()
   let notice = $state('')

@@ -1,6 +1,6 @@
 {
   "name": "stormwire",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A browser-based, English typing knockout at a storm-battered radio station",
   "private": true,
   "type": "module",

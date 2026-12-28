@@ -25,19 +25,34 @@ export class Library {
     try {
       const data = JSON.parse(localStorage.getItem('stormwire:v1') || 'null')
       if (!data || typeof data !== 'object') return
+      let selected = data.selected
       if (Array.isArray(data.custom))
         for (const raw of data.custom.slice(0, 24)) {
           try {
             const p = parsePack(raw)
+            // A new shipped pack must never overwrite a player's older workshop copy.
+            const bundled = builtin.find((item) => item.id === p.id)
+            if (bundled && JSON.stringify(bundled) !== JSON.stringify(p)) {
+              let suffix = 1
+              const occupied = (id: string) =>
+                this.all.some((item) => item.id === id) ||
+                data.custom
+                  .slice(0, 24)
+                  .some(
+                    (item: unknown) =>
+                      item && typeof item === 'object' && 'id' in item && item.id === id,
+                  )
+              do {
+                p.id = bundled.id.slice(0, 30) + '-local-' + suffix++
+              } while (occupied(p.id))
+              if (data.selected === bundled.id) selected = p.id
+            }
             if (!this.all.some((old) => old.id === p.id)) this.custom.push(p)
           } catch {}
         }
       // Move the old default to the new campaign once. Retain explicit workshop choices.
-      if (
-        (data.edition === 2 || data.selected !== 'north-coast') &&
-        this.all.some((p) => p.id === data.selected)
-      )
-        this.selected = data.selected
+      if ((data.edition === 2 || selected !== 'north-coast') && this.all.some((p) => p.id === selected))
+        this.selected = selected
       const s = this.settings
       for (const { id } of mods) if (typeof data.mods?.[id] === 'boolean') s.mods[id] = data.mods[id]
       if (isDifficulty(data.skill)) s.skill = data.skill

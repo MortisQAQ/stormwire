@@ -4,9 +4,10 @@ import { parsePack, parsePackFile } from '../src/core/pack.ts'
 import { Match, ranking, makeRoster, introMs } from '../src/core/match.ts'
 import { applyChaseKey, courseGates, recoverAfter, rewindCap } from '../src/core/chase.ts'
 import { RaceSignals } from '../src/client/signals.ts'
-import { raceView, wrapRows } from '../src/client/course.ts'
+import { passageLengths, raceView, wrapRows } from '../src/client/course.ts'
 import { echo, initialState, PlaySession, type PresentationEvent } from '../src/client/session.ts'
 import distress from '../src/packs/distress.json'
+import midwatch from '../src/packs/midwatch.json'
 import { isPace, presetFor, levels } from '../src/core/bots.ts'
 import { people, play, miss } from './support.ts'
 
@@ -17,11 +18,22 @@ function start(n = 8) {
   return m
 }
 
-test('the shipped campaign supports every roster and fits the public pack limits', () => {
-  assert.deepEqual(parsePackFile(JSON.stringify(campaign)), campaign)
-  assert.ok(campaign.lines.length >= 8)
-  for (const line of campaign.lines) {
-    assert.ok(line.length >= 600 && line.length <= 700)
+test('the two distances use identical rules and display actual character counts', () => {
+  const marathon = parsePack(midwatch)
+  assert.deepEqual(campaign.rules, marathon.rules)
+  assert.deepEqual(passageLengths(marathon), { average: 986, range: '898–1075' })
+  assert.equal(passageLengths({ ...marathon, lines: [marathon.lines[0]] }).range, '925')
+  assert.equal(passageLengths(campaign).range, '629–667')
+  assert.ok(campaign.lines.every((s) => s.length >= 600 && s.length <= 700))
+  assert.ok(marathon.lines.every((s) => s.length >= 850 && s.length <= 1100))
+})
+
+test('the shipped campaigns support every roster and fit the public pack limits', () => {
+  for (const pack of [campaign, parsePack(midwatch)]) {
+    assert.deepEqual(parsePackFile(JSON.stringify(pack)), pack)
+    assert.ok(pack.lines.length >= 8)
+  }
+  for (const line of [...campaign.lines, ...midwatch.lines]) {
     for (const width of [22, 37]) {
       const rows = wrapRows(line, width)
       assert.equal(rows.map((l) => l.text).join(''), line)

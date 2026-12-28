@@ -70,9 +70,12 @@
         ? '#code'
         : which === 'remove'
           ? '[data-go=packs]'
-          : 'button.selected,input[type=text],button.primary'
+          : which === 'packs'
+            ? '.pack.selected .use'
+            : 'button.selected,input[type=text],button.primary'
     const field = dialog.querySelector<HTMLElement>(selector)
     field?.focus({ preventScroll: true })
+    if (which === 'packs') field?.closest('.pack')?.scrollIntoView({ block: 'nearest' })
     if (field instanceof HTMLInputElement) field.select()
   }
   $effect(() => {

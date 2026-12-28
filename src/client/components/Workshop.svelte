@@ -1,5 +1,6 @@
 <script lang="ts">
   import { icon } from '../icons.ts'
+  import { passageLengths } from '../course.ts'
   import type { Library } from '../library.ts'
   import type { Panel, Actions } from '../ui.ts'
   import { maxPackBytes, type Pack } from '../../core/pack.ts'
@@ -79,10 +80,16 @@
         >
           <i class="mark"></i>
           <div>
-            <strong>{item.title}</strong><span>
-              {lib.builtin.includes(item) ? '内置' : '本地'} · {item.lines.length}
-              {item.rules?.format === 'chase' ? '篇' : '句'} · {ruleSummary(rulesFor(item.rules))}
-            </span>
+            <div class="pack-title">
+              <strong>{item.title}</strong>
+              <span>
+                {lib.builtin.includes(item) ? '内置' : '本地'} · {item.lines.length}{item.rules
+                  ?.format === 'chase'
+                  ? '篇 · ' + passageLengths(item).range + ' 字'
+                  : '句'}
+              </span>
+            </div>
+            <span>{ruleSummary(rulesFor(item.rules))}</span>
           </div>
         </button>
         <button
@@ -120,8 +127,10 @@
       </div>
     {/each}
   </div>
-  <div class="sample" lang="en">
-    {pack.lines[0].length > 86 ? pack.lines[0].slice(0, 82) + '…' : pack.lines[0]}
+  <div class="sample" lang="en" aria-label={'预览「' + pack.title + '」'}>
+    {pack.lines[0].length > 86
+      ? pack.lines[0].slice(0, pack.lines[0].lastIndexOf(' ', 84)) + '…'
+      : pack.lines[0]}
   </div>
   <div class="bar">
     <button class="btn primary" data-go="editor" onclick={() => edit()}>＋ 新建题库</button>
