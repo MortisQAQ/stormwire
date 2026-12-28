@@ -8,7 +8,7 @@
   import { ModHost } from './mod-host.ts'
   import { RadioAudio } from './sound.ts'
   import { initialState, screenFor, PlaySession, type PresentationEvent } from './session.ts'
-  import { invitedCode, inviteUrl, type Actions, type Panel, type UserAction } from './ui.ts'
+  import { invitedCode, inviteUrl, roomUrl, type Actions, type Panel, type UserAction } from './ui.ts'
   import Dialogs from './components/Dialogs.svelte'
   import Home from './components/Home.svelte'
   import Lobby from './components/Lobby.svelte'
@@ -257,8 +257,8 @@
     connect(request) {
       notice = ''
       apply({ call: request.name })
-      const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'
-      session.connect(scheme + '//' + location.host + '/wire', request)
+      const url = roomUrl()
+      if (url) session.connect(url, request)
     },
   }
   function enterAction(): UserAction | undefined {

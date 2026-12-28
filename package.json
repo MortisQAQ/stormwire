@@ -1,11 +1,12 @@
 {
   "name": "stormwire",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A browser-based, English typing knockout at a storm-battered radio station",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
+    "build:pages": "node tools/build.mjs --pages",
     "dev": "vite",
     "start": "node build/host.cjs",
     "check": "svelte-check --tsconfig ./tsconfig.json",

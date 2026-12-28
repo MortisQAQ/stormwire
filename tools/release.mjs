@@ -72,6 +72,7 @@ const source = [
   'tsconfig.json',
   'svelte.config.js',
   'vite.config.ts',
+  'wrangler.jsonc',
 ]
 for (const dir of ['src', 'assets', 'tools', 'tests', 'docs', 'schema', 'examples']) {
   await collect(dir, /\.(md|ts|mjs|svelte|css|json|webp|mp3|png|jpg|wav|txt)$/, source)

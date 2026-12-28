@@ -209,7 +209,12 @@ export class PlaySession {
       clearTimeout(timeout)
       if (this.socket !== ws) return
       this.exit(!!this.state.room)
-      this.hooks.notice(ev.code === 1008 ? '发送频率过高，请重新加入' : '房间连接已断开，请重新加入')
+      if (ev.code === 4008 || ev.code === 1008) this.hooks.notice('发送频率过高，请重新加入')
+      else if (ev.code === 4001) this.hooks.notice('房间长时间没有活动，请重新加入')
+      else
+        this.hooks.notice(
+          ev.code === 1006 ? '无法连接好友房，请检查网络后重试' : '房间连接已断开，请重新加入',
+        )
     }
     ws.onerror = () => ws.close()
   }

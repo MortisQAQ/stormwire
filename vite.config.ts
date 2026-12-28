@@ -4,6 +4,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 
 export default defineConfig({
   base: './',
+  define: { __STORMWIRE_ROOMS__: 'null' },
   plugins: [svelte(), viteSingleFile()],
   build: { outDir: 'build', target: 'es2022', assetsInlineLimit: 10_000_000 },
   server: {

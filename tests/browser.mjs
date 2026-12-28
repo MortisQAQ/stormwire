@@ -15,7 +15,9 @@ const shot = async (page, name) => {
     timeout: 30000,
   })
 }
-const game = pathToFileURL(path.resolve('build/index.html')).href
+// Remote smoke tests are opt-in. A normal test run stays entirely on this machine.
+const website = process.env.STORMWIRE_TEST_URL
+const game = website || pathToFileURL(path.resolve('build/index.html')).href
 const launch = () =>
   chromium.launch({
     headless: true,
@@ -26,10 +28,11 @@ const launch = () =>
         : [],
   })
 const errors = []
+const connections = []
 let browser
 async function tab(url = game, viewport = { width: 1280, height: 720 }, prepare) {
   const page = await browser.newPage({ viewport })
-  page.setDefaultTimeout(18000)
+  page.setDefaultTimeout(website ? 45000 : 18000)
   page.on('pageerror', (error) => {
     errors.push(error.message)
     console.error(error.message)
@@ -38,8 +41,10 @@ async function tab(url = game, viewport = { width: 1280, height: 720 }, prepare)
     if (msg.type() === 'error') errors.push(msg.text().slice(0, 180))
   })
   page.on('request', (req) => {
-    if (url === game && req.url().startsWith('http')) errors.push('External request from offline game')
+    if (url === game && req.url().startsWith('http') && (!website || !req.isNavigationRequest()))
+      errors.push('Unexpected network request from single-player game')
   })
+  page.on('websocket', (socket) => connections.push(socket.url()))
   if (prepare) await page.addInitScript(prepare)
   await page.goto(url)
   await page.waitForSelector('h1')
@@ -105,6 +110,7 @@ function monitorInput() {
 }
 
 async function offline() {
+  const initialCount = connections.length
   const page = await tab(game, { width: 1440, height: 810 }, monitorInput)
   await page.locator('[data-go="solo"]').waitFor()
   await page.waitForTimeout(420)
@@ -192,7 +198,9 @@ async function offline() {
   assert.match(await page.locator('.endcopy p').innerText(), /3 次失误/)
   await action(page, 'exit')
   await action(page, 'friends')
-  assert.match(await page.locator('#modal').innerText(), /离线版/)
+  if (website) assert.match(await page.locator('#modal').innerText(), /英文呼号|下载玩家包/)
+  else assert.match(await page.locator('#modal').innerText(), /离线版/)
+  assert.equal(connections.length, initialCount, 'Solo play must not open a room connection')
   await escape(page)
   await page.close()
 }
@@ -221,13 +229,11 @@ async function workshop() {
   await page.locator('.pack.selected [data-go="export"]').click()
   const mod = JSON.parse(await readFile(await (await downloaded).path(), 'utf8'))
   assert.deepEqual(mod, JSON.parse(await readFile('examples/cold-front.json', 'utf8')))
-  await page
-    .locator('#pack-file')
-    .setInputFiles({
-      name: 'rejected.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify({ ...mod, script: 'no' })),
-    })
+  await page.locator('#pack-file').setInputFiles({
+    name: 'rejected.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ ...mod, script: 'no' })),
+  })
   await page.waitForSelector('#notice:not(:empty)')
   assert.equal(await page.locator('.pack').count(), 3)
   await page.locator('.pack.selected [data-go="fork"]').click()
@@ -265,16 +271,33 @@ async function workshop() {
 }
 
 async function friends() {
-  const host = await hostGame()
+  const host = website ? { url: website, close: async () => {} } : await hostGame()
   try {
-    const a = await tab(host.url, { width: 1024, height: 680 })
+    const a = await tab(host.url, { width: 1024, height: 680 }, () => {
+      // Exercise the game's real copy button without changing the machine clipboard.
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: async (value) => {
+            window.invitation = value
+          },
+        },
+      })
+    })
     await action(a, 'friends')
     await a.fill('#call', 'Alice')
     await action(a, 'create')
     const code = await a.locator('.code').innerText()
     assert.match(code, /^[A-Z0-9]{5}$/)
     assert.ok(await a.locator('[data-go="start"]').isDisabled())
-    const b = await tab(host.url + '#room=' + code, { width: 1024, height: 680 })
+    await action(a, 'invite')
+    const invite = await a.evaluate(() => window.invitation)
+    const expected = new URL(host.url)
+    expected.search = ''
+    expected.hash = 'room=' + code
+    assert.equal(invite, expected.href)
+    const b = await tab(invite, { width: 1024, height: 680 }, () => {
+      Object.defineProperty(navigator, 'clipboard', { value: undefined })
+    })
     assert.equal(await b.locator('#code').inputValue(), code)
     await b.fill('#call', 'ALICE')
     await action(b, 'join')
@@ -282,6 +305,11 @@ async function friends() {
     await b.fill('#call', 'Bob')
     await action(b, 'join')
     await b.waitForSelector('.code')
+    if (website && process.env.STORMWIRE_TEST_WIRE)
+      assert.equal(connections.at(-1), process.env.STORMWIRE_TEST_WIRE)
+    await action(b, 'invite')
+    assert.equal(await b.locator('#invite-link').inputValue(), invite)
+    await escape(b)
     await a.waitForSelector('[data-go="start"]:enabled')
     await a.waitForSelector('.seat:not(.empty):nth-child(2)')
     assert.match(await a.locator('.seat:nth-child(2)').innerText(), /Bob/)
@@ -315,7 +343,9 @@ async function friends() {
     assert.match(await b.locator('.seat.self').innerText(), /房主/)
     await a.close()
     await b.close()
-    console.log('PVP verified with two isolated browser clients, two games and host migration')
+    console.log(
+      'PVP verified with two isolated clients, copy and fallback invites, two games and host migration',
+    )
   } finally {
     await host.close()
   }
@@ -383,13 +413,11 @@ async function layouts() {
     ],
   }
   assert.ok(mod.lines.every((line) => line.length === 76))
-  await page
-    .locator('#pack-file')
-    .setInputFiles({
-      name: 'long.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(mod)),
-    })
+  await page.locator('#pack-file').setInputFiles({
+    name: 'long.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(mod)),
+  })
   await page.waitForSelector('#modal', { state: 'detached' })
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height })

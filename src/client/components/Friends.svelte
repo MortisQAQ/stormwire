@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { icon } from '../icons.ts'
-  import { invitedCode, type Actions } from '../ui.ts'
+  import { invitedCode, publicRooms, type Actions } from '../ui.ts'
   import type { Settings } from '../library.ts'
   import { basePort } from '../../core/protocol.ts'
   import { difficulties } from '../../core/match.ts'
@@ -48,7 +48,20 @@
   >
     打开本机房间首页
   </a>
+{:else if publicRooms === ''}
+  <p>这个网页版本提供单人赛和题库工坊。下载玩家包后，可以在同一台电脑或可信局域网中开好友房。</p>
+  <a
+    class="btn primary stretch"
+    href="https://github.com/MortisQAQ/stormwire/releases/latest"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    下载玩家包
+  </a>
 {:else}
+  {#if publicRooms}
+    <p class="sub">在线房间会把呼号、房主题库和比赛按键发给服务器。请勿使用私人信息。</p>
+  {/if}
   <label for="call">你的英文呼号</label>
   <input id="call" type="text" bind:value={call} maxlength="12" autocomplete="off" spellcheck="false" />
   <div class="divider"></div>

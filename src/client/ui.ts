@@ -37,3 +37,13 @@ export function asClock(ms: number) {
 }
 export const invitedCode = () => location.hash.match(/^#room=([A-Z0-9]{5})$/i)?.[1]?.toUpperCase() || ''
 export const inviteUrl = (code: string) => location.origin + location.pathname + '#room=' + code
+
+// null selects the local Node server, an empty string is a static-only build.
+// Room links contain only a code. They cannot change the server that receives input.
+declare const __STORMWIRE_ROOMS__: string | null
+export const publicRooms: string | null = __STORMWIRE_ROOMS__
+export function roomUrl() {
+  if (publicRooms !== null) return publicRooms
+  const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'
+  return scheme + '//' + location.host + '/wire'
+}

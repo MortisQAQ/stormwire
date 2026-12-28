@@ -4,3 +4,6 @@ releases/
 .tmp/
 *.log
 *.tsbuildinfo
+.wrangler/
+.dev.vars*
+.env*

@@ -1,5 +1,5 @@
 /** Exercise the released server with eight independent WebSocket clients.
- * No network access outside the temporary loopback host.
+ * Defaults to loopback. Set both test URLs explicitly to check a deployed server.
  */
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
@@ -8,12 +8,21 @@ import { WebSocket } from 'ws'
 import { hostGame } from './host.mjs'
 
 const pack = JSON.parse(await readFile('examples/cold-front.json', 'utf8'))
-const host = await hostGame()
+const wire = process.env.STORMWIRE_TEST_WIRE
+const site = process.env.STORMWIRE_TEST_URL
+if (wire) {
+  assert.ok(site, 'Remote checks need STORMWIRE_TEST_URL as the browser origin')
+  assert.match(wire, /^wss?:\/\/[^/]+\/wire$/)
+}
+const host = wire
+  ? { url: new URL('/', wire.replace(/^ws/, 'http')).href, close: async () => {} }
+  : await hostGame()
 const sockets = []
 
 async function station() {
-  const ws = new WebSocket(host.url.replace('http:', 'ws:') + 'wire', {
-    origin: new URL(host.url).origin,
+  const ws = new WebSocket(wire || host.url.replace('http:', 'ws:') + 'wire', {
+    origin: new URL(wire ? site : host.url).origin,
+    handshakeTimeout: 15000,
   })
   sockets.push(ws)
   let game,
@@ -66,7 +75,7 @@ async function until(check, message) {
 }
 
 try {
-  const health = await fetch(host.url + 'health')
+  const health = await fetch(host.url + 'health', { signal: AbortSignal.timeout(15000) })
   assert.equal(await health.text(), 'Stormwire OK')
   const people = []
   const first = await station()
