@@ -10,7 +10,7 @@ export default {
     return {
       onEvent(event) {
         if (event.type === 'key') {
-          hits = event.wrong ? 0 : hits + 1
+          hits = event.wrong ? 0 : hits + event.key.length
           hint(hits >= 5 ? '连续正确 × ' + hits : '')
         } else if (event.type === 'start' || event.type === 'reset' || event.type === 'count') {
           hits = 0

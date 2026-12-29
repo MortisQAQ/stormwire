@@ -15,7 +15,9 @@ npm test
 npm run build:pages
 ```
 
-未设置 `STORMWIRE_ROOM_URL` 时，好友房弹窗说明如何下载联机包。将 `.tmp/pages/` 中的 `index.html`、`.nojekyll`、`chase-example.json` 和 `pack-example.json` 发布到静态站点即可。不要发布整个工作目录。离线与局域网安装包使用独立命令 `npm run release`，不会写入云端连接地址。
+未设置 `STORMWIRE_ROOM_URL` 时，好友房弹窗说明如何下载联机包。将 `.tmp/pages/` 中的 `index.html`、`.nojekyll`、`chase-example.json`、`zh-example.json` 和 `pack-example.json` 发布到静态站点即可。不要发布整个工作目录。离线与局域网安装包使用独立命令 `npm run release`，不会写入云端连接地址。
+
+中文好友房需要 0.5 或更新的房间服务和客户端。先部署房间服务，再发布静态网页。用 `npm run test:browser -- chinese chineseRoom` 检查输入法、同题对战、字差和重赛。
 
 ## 配置自己的好友房
 
@@ -44,14 +46,14 @@ npm run build:pages
 
 ```powershell
 git worktree add --orphan -b gh-pages .tmp/site-branch
-Copy-Item -LiteralPath .tmp/pages/index.html,.tmp/pages/.nojekyll,.tmp/pages/pack-example.json,.tmp/pages/chase-example.json -Destination .tmp/site-branch/
-git -C .tmp/site-branch add -- .nojekyll index.html pack-example.json chase-example.json
+Copy-Item -LiteralPath .tmp/pages/index.html,.tmp/pages/.nojekyll,.tmp/pages/pack-example.json,.tmp/pages/chase-example.json,.tmp/pages/zh-example.json -Destination .tmp/site-branch/
+git -C .tmp/site-branch add -- .nojekyll index.html pack-example.json chase-example.json zh-example.json
 git -C .tmp/site-branch diff --cached --stat
 git -C .tmp/site-branch commit -m "Publish browser game"
 git -C .tmp/site-branch push -u origin gh-pages
 ```
 
-在仓库的 Settings → Pages 选择 Deploy from a branch、`gh-pages`、`/(root)` 并启用 HTTPS。[GitHub Pages 设置说明](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site)给出了完整步骤。后续更新只需重新构建、复制四个文件、提交和推送。更新房间代码时，单独部署 Worker。
+在仓库的 Settings → Pages 选择 Deploy from a branch、`gh-pages`、`/(root)` 并启用 HTTPS。[GitHub Pages 设置说明](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site)给出了完整步骤。后续更新只需重新构建、复制这五个文件、提交和推送。更新房间代码时，单独部署 Worker。
 
 ## 验证
 
@@ -71,6 +73,6 @@ npm run test:browser -- night chase paceLink offline workshop friends
 
 - 房间码用于邀请，知道码的人可在开赛前加入。来源检查只约束浏览器，无法代替登录、身份认证和防作弊。服务器按收到按键的时间判定，网络延迟会影响名次。
 - 所有房间共享一个内存实例，最多同时接入 96 条连接，每间最多 8 人。未入房的连接在 30 秒后、空闲大厅和结算界面在 10 分钟后由定时检查回收。活动比赛结束前保留观众。最后一人离开即回收房间。
-- 建连后的第一条入房消息上限为 48 KiB，入房后单条消息上限为 512 字节。按连接限速，突发额度 90 条，每秒恢复 28 条。
+- 建连后的第一条入房消息上限为 48 KiB，入房后单条消息上限为 512 字节。按连接限速，突发额度 90，每秒恢复 28。普通消息消耗 1，中文上屏按汉字数消耗，每次最多 32 字。
 - 服务只使用内存保存玩家呼号、题库与对局状态。游戏没有用户账号、永久战绩或断线恢复机制。宿主平台可能处理请求元数据。重启、更新或达到平台额度上限都可能中断对局，单人模式仍可玩。
 - 如需临时关闭在线入口，清除 `STORMWIRE_ROOM_URL` 后重新构建并发布网页。需要停止接受旧页面的连接时，再单独关闭对应 Worker 的公网路由。

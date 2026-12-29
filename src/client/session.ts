@@ -1,6 +1,7 @@
 import type { GameEvent } from '../mods/api.ts'
 import { Match, makeRoster, type Difficulty, type Player, type Snapshot } from '../core/match.ts'
-import { letter, type Pack } from '../core/pack.ts'
+import { ChaseDeck, type Pack } from '../core/pack.ts'
+import { attempt, committed } from '../core/language.ts'
 import { applyChaseKey } from '../core/chase.ts'
 import { RaceSignals } from './signals.ts'
 import { correctedIndex } from '../core/rules.ts'
@@ -33,14 +34,18 @@ export type SessionHooks = {
 // Predict only the local cursor and counters. The host owns places and transitions.
 export function echo(s: Snapshot, p: Player, key: string) {
   if (!canType(s, p)) return
-  if (s.gates) return applyChaseKey(p, s.text, s.rules, key !== s.text[p.index])
-  if (key === s.text[p.index]) {
-    p.index++
-    p.total++
-  } else {
-    p.errors++
-    p.misses++
-    p.index = correctedIndex(s.rules.onError, s.text, p.index)
+  const input = committed(key, s.lang)
+  if (!input) return
+  for (const c of attempt(s.text, p.index, input).keys) {
+    if (s.gates) applyChaseKey(p, s.text, s.rules, c !== s.text[p.index], s.lang)
+    else if (c === s.text[p.index]) {
+      p.index++
+      p.total++
+    } else {
+      p.errors++
+      p.misses++
+      p.index = correctedIndex(s.rules.onError, s.text, p.index, s.lang)
+    }
   }
 }
 function canType(s: Snapshot, p: Player) {
@@ -53,6 +58,7 @@ function canType(s: Snapshot, p: Player) {
 }
 
 export class PlaySession {
+  private deck = new ChaseDeck()
   private state = initialState()
   private solo?: Match
   private socket?: WebSocket
@@ -112,7 +118,7 @@ export class PlaySession {
     this.state = initialState()
     this.resetRound()
     const players = makeRoster([{ id: this.state.self, name: 'You', bot: false }], true, seed)
-    this.solo = new Match(players, pack, skill, seed, 0, pace)
+    this.solo = new Match(players, pack, skill, seed, 0, pace, this.deck)
     this.state.match = this.solo.s
     this.anchor = at
     this.hooks.effect({ type: 'start' })
@@ -148,9 +154,9 @@ export class PlaySession {
     this.publish()
   }
   strike(input: string, now: number) {
-    const key = letter(input),
-      s = this.state.match
-    if (!key || !s || this.pausedAt !== null) return
+    const s = this.state.match
+    const value = committed(input, s?.lang)
+    if (!value || !s || this.pausedAt !== null) return
     const round = s.round
     this.advance(now)
     const p = this.player(s)
@@ -158,18 +164,20 @@ export class PlaySession {
       if (this.solo) this.publish()
       return
     }
+    const { keys: key, wrong } = attempt(s.text, p.index, value)
     if (this.solo) {
       const result = this.solo.key(p.id, key, now - this.anchor, round)
       if (result === 'ignored') return
-      this.hooks.effect({ type: 'key', key, wrong: result === 'miss' })
       this.advance(now)
     } else if (this.state.room) {
       const event: InputMessage = { t: 'type', game: this.game, seq: ++this.seq, round, key }
       if (!this.send(event)) return
-      this.hooks.effect({ type: 'key', key, wrong: key !== s.text[p.index] })
       this.pending.push(event)
       echo(s, p, key)
     }
+    // One cue per IME confirmation. The submitted prefix is the only text
+    // sent to the host. Pre-edit strings and unused suffixes stay local.
+    this.hooks.effect({ type: 'key', key, wrong })
     this.publish()
   }
   watch() {
@@ -197,7 +205,7 @@ export class PlaySession {
       }
     }, 8000)
     ws.onopen = () => {
-      if (this.socket === ws) this.send({ ...request, protocol })
+      if (this.socket === ws) this.send({ ...request, protocol, hanzi: true })
     }
     ws.onmessage = (ev) => {
       if (this.socket !== ws) return

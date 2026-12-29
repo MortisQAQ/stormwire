@@ -1,4 +1,5 @@
 import type { Rules } from './rules.ts'
+import { paceScale, type Language } from './language.ts'
 
 /** The only cursor mutation used by the authority, AI planner and prediction.
  * In the long course, a lamp comes back after every clean streak. An overload
@@ -13,14 +14,21 @@ export interface Cursor {
   surges: number
 }
 export const recoverAfter = 20
+export const recovery = (lang: Language = 'en') => (lang === 'zh' ? 8 : recoverAfter)
 export const rewindCap = 6
 
-export function applyChaseKey(p: Cursor, text: string, rule: Rules, wrong: boolean) {
+export function applyChaseKey(
+  p: Cursor,
+  text: string,
+  rule: Rules,
+  wrong: boolean,
+  lang: Language = 'en',
+) {
   if (!wrong) {
     p.index++
     p.total++
     p.streak++
-    if (p.streak % recoverAfter === 0 && p.errors) p.errors--
+    if (p.streak % recovery(lang) === 0 && p.errors) p.errors--
     return
   }
   p.streak = 0
@@ -29,6 +37,10 @@ export function applyChaseKey(p: Cursor, text: string, rule: Rules, wrong: boole
   p.surges++
   p.errors = 0
   if (rule.onError === 'retry') return
+  if (lang === 'zh') {
+    p.index = Math.max(0, p.index - (rule.onError === 'word' ? 2 : 4))
+    return
+  }
   // If the first letter of the next word trips the breaker, include the
   // preceding space. Choosing a whole line in a MOD never erases a long run.
   const from = text.lastIndexOf(' ', Math.max(0, p.index - 2)) + 1
@@ -48,6 +60,6 @@ export function courseGates(text: string, stages: number) {
   })
 }
 
-export function courseLimit(text: string, easy: boolean) {
-  return Math.max(45000, Math.ceil((text.length * 12000) / (easy ? 14 : 28)) + 3000)
+export function courseLimit(text: string, easy: boolean, lang: Language = 'en') {
+  return Math.max(45000, Math.ceil((text.length * paceScale(lang)) / (easy ? 14 : 28)) + 3000)
 }

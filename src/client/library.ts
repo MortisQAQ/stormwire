@@ -1,4 +1,4 @@
-import { parsePack, parsePackFile, type Pack } from '../core/pack.ts'
+import { maxPackBytes, parsePack, parsePackFile, type Pack } from '../core/pack.ts'
 import { isDifficulty, isPace, levels, type Difficulty } from '../core/bots.ts'
 import type { ClientMod } from '../mods/api.ts'
 
@@ -108,9 +108,9 @@ export class Library {
   export(id: string) {
     const pack = this.all.find((p) => p.id === id)
     if (!pack) return
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' }),
-    )
+    const pretty = JSON.stringify(pack, null, 2)
+    const text = new TextEncoder().encode(pretty).length <= maxPackBytes ? pretty : JSON.stringify(pack)
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
     const a = document.createElement('a')
     a.href = url
     a.download = pack.id + '.json'

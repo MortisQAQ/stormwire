@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import worker from '../src/cloud/worker.ts'
 import { createRoomHub, maxClients, maxMessageBytes } from '../src/server/rooms.ts'
 import type { ToClient } from '../src/core/protocol.ts'
+import short from '../src/packs/zh-knocks.json'
 
 const create = {
   t: 'create',
@@ -97,6 +98,44 @@ test('separate lobbies, departure and stale callbacks cannot leak game snapshots
   const other = client()
   other.send({ t: 'join', name: 'Sun', code })
   assert.equal(other.messages.at(-1)?.t, 'error')
+})
+
+test('Chinese rooms require an IME-capable client and acknowledge each validated commit once', () => {
+  const { hub, client, elapse } = setup()
+  const a = client(),
+    b = client()
+  const request = { ...create, pack: short, protocol: 2, fill: false }
+  a.send(request)
+  assert.equal(a.messages.at(-1)?.t, 'error')
+  a.send({ ...request, hanzi: true })
+  const info = a.messages.at(-1)
+  assert.ok(info?.t === 'room' && info.lobby.lang === 'zh')
+  const join = { t: 'join', code: a.code, name: 'Wave', protocol: 2 }
+  b.send(join)
+  assert.equal(b.messages.at(-1)?.t, 'error')
+  b.send({ ...join, hanzi: true })
+  a.send({ t: 'start' })
+  elapse(3100)
+  hub.advance()
+  const first = a.messages.at(-1)
+  assert.ok(first?.t === 'game' && first.state.lang === 'zh')
+  const line = first.state.text
+  const send = (seq: number, key: string) => a.send({ t: 'type', round: 1, game: first.game, seq, key })
+  for (const key of ['海'.repeat(33), 'abc', '。', '拼p音', ' ']) send(10, key)
+  send(1, line.slice(0, 3))
+  send(1, line.slice(3, 5))
+  send(2, line.slice(3, 5) + '錯誤詞')
+  hub.advance()
+  const ack = a.messages.at(-1)
+  assert.ok(ack?.t === 'game')
+  assert.equal(ack.ack, 2)
+  assert.equal(ack.state.racers[0].index, 5)
+  assert.equal(ack.state.racers[0].misses, 1)
+  assert.ok(ack.state.marks && Object.keys(ack.state.marks).length > 0)
+  for (let i = 3; i < 6; i++) send(i, '海'.repeat(32))
+  assert.deepEqual(a.closed, [4008])
+  b.close()
+  assert.equal(hub.size, 0)
 })
 
 test('idle seats expire, active matches survive a cleanup, and ended rooms are reclaimed', () => {

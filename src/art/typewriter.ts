@@ -106,6 +106,13 @@ export function typewriter(c: Context, photo: HTMLImageElement) {
     },
     press(key: string, wrong: boolean, time: number) {
       const letter = key.toLowerCase()
+      // A confirmed character without a physical key code (e.g. handwriting)
+      // moves the typebar but never pretends a particular Latin key was hit.
+      if (/^[〇\u3400-\u4dbf\u4e00-\u9fff]/u.test(letter)) {
+        strokes.push({ at: time, x: 0, y: 0, arm: 12, wrong })
+        if (strokes.length > 3) strokes.shift()
+        return
+      }
       for (const [letters, y, centers] of rows) {
         const index = letters.indexOf(letter)
         if (index < 0) continue
@@ -139,8 +146,10 @@ export function typewriter(c: Context, photo: HTMLImageElement) {
             : ms < 49
               ? 1
               : Math.cos((((ms - 49) / 76) * Math.PI) / 2)
-        if (stroke.wrong) glow(c, stroke.x, stroke.y, 46, '252,45,12', 0.22 * depth)
-        cap(c, photo, stroke, depth)
+        if (stroke.x) {
+          if (stroke.wrong) glow(c, stroke.x, stroke.y, 46, '252,45,12', 0.22 * depth)
+          cap(c, photo, stroke, depth)
+        }
         if (stroke.arm < 0 || ms >= 103) continue
         const lift =
           ms < 35 ? (ms / 35) ** 1.75 : ms < 48 ? 1 : Math.cos((((ms - 48) / 55) * Math.PI) / 2)

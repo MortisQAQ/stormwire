@@ -16,6 +16,7 @@ export class RaceSignals {
   private lastKeys = -10000
   private surges = 0
   private previous = 0
+  private previousTotal = 0
 
   update(s: Snapshot, me: Player, emit: (event: GameEvent) => void, screen: string) {
     const selfSeat = s.racers.findIndex((p) => p.id === me.id)
@@ -55,15 +56,17 @@ export class RaceSignals {
     }
     if (me.surges > this.surges) {
       this.surges = me.surges
-      emit({ type: 'overload', rewind: Math.max(0, this.previous - me.index) })
+      const credited = me.total - this.previousTotal
+      emit({ type: 'overload', rewind: Math.max(0, this.previous + credited - me.index) })
     }
     this.previous = me.index
+    this.previousTotal = me.total
     if (!audible || s.phase !== 'live') return
     if (closest < 48 && s.now - this.lastKeys >= 72) {
       emit({ type: 'rival', pan: nearest, distance: closest })
       this.lastKeys = s.now
     }
-    if (!s.gates || me.status !== 'typing' || me.index < 12) return
+    if (!s.gates || me.status !== 'typing' || me.index < (s.lang === 'zh' ? 4 : 12)) return
     const gap = me.index - Math.max(...alive.filter((p) => p.id !== me.id).map((p) => p.index))
     // Two-character hysteresis avoids a chirp for every alternated stroke.
     if (Math.abs(gap) < 2) return

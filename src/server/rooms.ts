@@ -1,7 +1,8 @@
 import { protocol } from '../core/protocol.ts'
 import { isDifficulty, isPace } from '../core/bots.ts'
 import { Match, makeRoster, type Difficulty } from '../core/match.ts'
-import { parsePack, letter, type Pack } from '../core/pack.ts'
+import { ChaseDeck, parsePack, type Pack } from '../core/pack.ts'
+import { committed } from '../core/language.ts'
 import { rulesFor } from '../core/rules.ts'
 import { alphabet, type Lobby, type ToClient } from '../core/protocol.ts'
 
@@ -28,6 +29,7 @@ interface Peer {
   connected: number
 }
 interface Room {
+  deck: ChaseDeck
   code: string
   game: number
   pack: Pack
@@ -60,6 +62,7 @@ export function createRoomHub(clock: () => number) {
   function lobby(r: Room) {
     if (!r.peers.length) return
     const data: Lobby = {
+      lang: r.pack.lang,
       code: r.code,
       host: r.peers[0].id,
       title: r.pack.title,
@@ -131,7 +134,10 @@ export function createRoomHub(clock: () => number) {
         } catch {
           return warn(p, '题库格式不正确')
         }
+        if (pack.lang === 'zh' && (data.protocol !== protocol || data.hanzi !== true))
+          return warn(p, '创建中文房间前请刷新游戏')
         room = {
+          deck: new ChaseDeck(),
           code: newCode(),
           touched: now,
           game: 0,
@@ -146,6 +152,8 @@ export function createRoomHub(clock: () => number) {
         if (typeof data.code !== 'string') return warn(p, '请输入 5 位房间码')
         const target = rooms.get(data.code)
         if (!target) return warn(p, '找不到该房间，请检查房间码')
+        if (target.pack.lang === 'zh' && (data.protocol !== protocol || data.hanzi !== true))
+          return warn(p, '这是中文房间，请刷新游戏后重新加入')
         if ((target.pack.rules?.format === 'chase' || target.skill > 2) && data.protocol !== protocol)
           return warn(p, '这个房间使用新版赛制，请刷新游戏后重新加入')
         if (target.match) return warn(p, '该房间的比赛还没有结束')
@@ -174,7 +182,7 @@ export function createRoomHub(clock: () => number) {
       for (const q of r.peers) q.ack = 0
       r.ended = undefined
       r.game++
-      r.match = new Match(list, r.pack, r.skill, seed, now, r.pace)
+      r.match = new Match(list, r.pack, r.skill, seed, now, r.pace, r.deck)
       lobby(r)
       broadcast(r)
       return
@@ -189,9 +197,14 @@ export function createRoomHub(clock: () => number) {
       data.seq > p.ack &&
       typeof data.round === 'number'
     ) {
-      if (typeof data.key !== 'string' || !letter(data.key)) return
+      const keys = committed(data.key, r.pack.lang)
+      if (!keys || !Number.isInteger(data.round)) return
+      // A phrase is one sequence number but spends the same input budget
+      // as its individual letters. One token has already been charged.
+      p.tokens -= keys.length - 1
+      if (p.tokens < 0) return disconnect(p, 4008, 'Too many characters')
       p.ack = data.seq
-      r.match.key(p.id, data.key, now, data.round)
+      r.match.key(p.id, keys, now, data.round)
     }
     if (data.t === 'return' && r.ended !== undefined && p === r.peers[0]) {
       r.touched = now

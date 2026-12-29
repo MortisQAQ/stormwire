@@ -1,4 +1,5 @@
-import { chooseLines, letter, randomSource, type Pack } from './pack.ts'
+import { ChaseDeck, chooseLines, randomSource, type Pack } from './pack.ts'
+import { attempt, committed, paceScale, passage, type Language, type Marks } from './language.ts'
 import { correctedIndex, rulesFor, quota, totalRounds, roundTime, type Rules } from './rules.ts'
 
 import { applyChaseKey, courseGates, courseLimit } from './chase.ts'
@@ -31,6 +32,8 @@ export interface Player extends Entrant {
 }
 export interface Snapshot {
   rules: Rules
+  lang: Language
+  marks?: Marks
   round: number
   rounds: number
   phase: Phase
@@ -94,11 +97,13 @@ export function ranking(s: Snapshot) {
   })
 }
 
-export function wpm(p: Player, s: Snapshot) {
+export function speed(p: Player, s: Snapshot) {
   const time =
     p.elapsed + (p.status === 'typing' && s.phase === 'live' ? Math.max(0, s.now - s.start) : 0)
-  return time > 0 ? Math.round((p.total * 12000) / Math.max(750, time)) : 0
+  return time > 0 ? Math.round((p.total * paceScale(s.lang)) / Math.max(750, time)) : 0
 }
+// Preserve the public English helper used by existing tools.
+export const wpm = speed
 export function accuracy(p: Pick<Player, 'total' | 'misses'>) {
   if (!p.misses) return 100
   // Preserve a perfect score for a clean transmission, even on very long courses.
@@ -117,7 +122,15 @@ export class Match {
   private readonly skill: Difficulty
   private readonly pace?: number
 
-  constructor(players: Entrant[], pack: Pack, skill: Difficulty, seed: number, at = 0, pace?: number) {
+  constructor(
+    players: Entrant[],
+    pack: Pack,
+    skill: Difficulty,
+    seed: number,
+    at = 0,
+    pace?: number,
+    deck = new ChaseDeck(),
+  ) {
     if (
       players.length < 2 ||
       players.length > 8 ||
@@ -130,10 +143,9 @@ export class Match {
     const chase = rules.format === 'chase'
     this.pace = chase && isPace(pace) ? pace : undefined
     this.skill = this.pace === undefined ? skill : presetFor(this.pace)
-    this.prompts = chase
-      ? [pack.lines[Math.floor(this.rng() * pack.lines.length)]]
-      : chooseLines(pack, rounds, this.rng)
+    this.prompts = chase ? [deck.draw(pack, this.rng)] : chooseLines(pack, rounds, this.rng)
     this.s = {
+      lang: pack.lang,
       round: 0,
       rounds,
       rules,
@@ -145,7 +157,7 @@ export class Match {
       order: [],
       now: at,
       winner: '',
-      ...(chase ? { gates: courseGates(this.prompts[0], rounds) } : {}),
+      ...(chase ? { gates: courseGates(passage(this.prompts[0], pack.lang).text, rounds) } : {}),
       racers: players.map((p) => ({
         ...p,
         index: 0,
@@ -169,7 +181,9 @@ export class Match {
   }
   private begin(at: number) {
     const s = this.s
-    s.text = this.prompts[s.round++]
+    const copy = passage(this.prompts[s.round++], s.lang)
+    s.text = copy.text
+    s.marks = copy.marks
     s.start = at + introMs
     s.phase = 'ready'
     s.until = s.start
@@ -287,7 +301,7 @@ export class Match {
     const s = this.s
     if (s.phase !== 'live' || p.status !== 'typing') return
     if (s.gates) {
-      applyChaseKey(p, s.text, s.rules, wrong)
+      applyChaseKey(p, s.text, s.rules, wrong, s.lang)
       if (!wrong) p.touched = at
       this.check(at)
       return
@@ -295,7 +309,7 @@ export class Match {
     if (wrong) {
       p.errors++
       p.misses++
-      p.index = correctedIndex(s.rules.onError, s.text, p.index)
+      p.index = correctedIndex(s.rules.onError, s.text, p.index, s.lang)
       if (p.errors >= s.rules.maxErrors) this.remove(p, 'errors', at)
     } else {
       p.index++
@@ -330,14 +344,15 @@ export class Match {
       } else if (at < s.until) break
       else if (s.phase === 'ready') {
         s.phase = 'live'
-        s.until = s.start + (s.gates ? courseLimit(s.text, this.skill === 0) : roundTime(s.text))
+        s.until =
+          s.start + (s.gates ? courseLimit(s.text, this.skill === 0, s.lang) : roundTime(s.text, s.lang))
       } else this.begin(s.until)
     }
     s.now = at
   }
   key(id: string, key: string, at: number, round: number): 'hit' | 'miss' | 'ignored' {
-    const input = letter(key)
     const s = this.s
+    const input = committed(key, s.lang)
     if (!input || at < s.now || !Number.isFinite(at)) return 'ignored'
     this.advance(at)
     const p = s.racers.find((p) => p.id === id)
@@ -345,8 +360,10 @@ export class Match {
     const sameText =
       s.round === round || (s.gates && Number.isInteger(round) && round >= 1 && round < s.round)
     if (!p || !sameText || s.phase !== 'live' || p.status !== 'typing') return 'ignored'
-    const wrong = s.text[p.index] !== input
-    this.strike(p, wrong, at)
+    // Evaluate a whole IME commit on one clock tick. Each character still
+    // crosses its own gate, and no suffix can spill into the next heat.
+    const { keys, wrong } = attempt(s.text, p.index, input)
+    for (const c of keys) this.strike(p, s.text[p.index] !== c, at)
     return wrong ? 'miss' : 'hit'
   }
   drop(id: string, at: number) {

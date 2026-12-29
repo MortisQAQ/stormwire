@@ -1,4 +1,4 @@
-import { watchGlass, tubesDisplay } from './dial.ts'
+import { watchGlass, tubesDisplay, hanziPlate } from './dial.ts'
 import chimeUrl from '../../assets/chime.webp'
 import plan from './plan.json'
 import guideUrl from '../../assets/guide.webp'
@@ -119,6 +119,7 @@ export function instruments(meters: Context, bed: Context, ready: () => void) {
     errors = 0,
     alive = 8,
     ownPower = true,
+    chinese = false,
     wordSpeed = 0,
     reached = 0,
     arm = 0,
@@ -221,10 +222,18 @@ export function instruments(meters: Context, bed: Context, ready: () => void) {
       turning = true
       dirty = true
     },
-    signal(wpm: number, count: number, online: number, power: boolean) {
-      if (!power) wpm = 0
-      if (wordSpeed === wpm && count === errors && online === alive && ownPower === power) return
-      wordSpeed = wpm
+    signal(speed: number, count: number, online: number, power: boolean, hanzi: boolean) {
+      if (!power) speed = 0
+      if (
+        wordSpeed === speed &&
+        count === errors &&
+        online === alive &&
+        ownPower === power &&
+        chinese === hanzi
+      )
+        return
+      wordSpeed = speed
+      chinese = hanzi
       errors = count
       alive = online
       ownPower = power
@@ -262,6 +271,7 @@ export function instruments(meters: Context, bed: Context, ready: () => void) {
         const frame = Math.floor((0.5 - 0.5 * Math.cos(dial * Math.PI)) * air.frames)
         if (turning) pose(wheel, air, frame)
       }
+      if (chinese) hanziPlate(meters)
       needle(meters, reached + impulse * 4)
       watchGlass(meters)
       tubesDisplay(meters, alive, ownPower)

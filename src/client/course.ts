@@ -1,9 +1,29 @@
 import { ranking, type Snapshot, type Player } from '../core/match.ts'
 import type { Pack } from '../core/pack.ts'
+import { passage, type Marks } from '../core/language.ts'
 
-/** The pack parser guarantees a nonempty list of ASCII passages. */
+export const themes = ['fun', 'sea'] as const
+export type Theme = (typeof themes)[number]
+export const quickPacks = {
+  fun: {
+    en: ['odd-short', 'odd', 'odd-long'],
+    zh: ['zh-odd-short', 'zh-odd', 'zh-odd-long'],
+  },
+  sea: {
+    en: ['knocks', 'sounding', 'ballast'],
+    zh: ['zh-knocks', 'zh-sounding', 'zh-ballast'],
+  },
+}
+
+export function quickChoice(pack: Pack) {
+  const theme = themes.find((t) => quickPacks[t][pack.lang].includes(pack.id))
+  const lengths = quickPacks[theme ?? 'fun'][pack.lang]
+  return { theme, lengths, index: theme ? lengths.indexOf(pack.id) : 1 }
+}
+
+/** Punctuation printed in advance is excluded from all race distances. */
 export function passageLengths(pack: Pack) {
-  const sizes = pack.lines.map((line) => line.length)
+  const sizes = pack.lines.map((line) => passage(line, pack.lang).text.length)
   const min = Math.min(...sizes)
   const max = Math.max(...sizes)
   const average = Math.round(sizes.reduce((sum, size) => sum + size, 0) / sizes.length)
@@ -12,10 +32,26 @@ export function passageLengths(pack: Pack) {
 
 /** Split on actual spaces, including the space at the end of a row in its
  * input range. Cursor offsets always refer to the unmodified passage. */
-export function wrapRows(text: string, width: number) {
+export function wrapRows(text: string, width: number, marks?: Marks) {
   const rows: { start: number; text: string }[] = []
   let start = 0
   while (start < text.length) {
+    if (marks) {
+      let end = start,
+        units = 0,
+        clause = start
+      while (end < text.length) {
+        const cells = marks[end] ? 1.5 : 1
+        if (units + cells > width && end > start) break
+        units += cells
+        if (marks[end] && units >= width * 0.72) clause = end + 1
+        end++
+      }
+      if (end < text.length && clause > start) end = clause
+      rows.push({ start, text: text.slice(start, end) })
+      start = end
+      continue
+    }
     const limit = start + width
     const space = text.lastIndexOf(' ', limit - 1)
     const end = limit >= text.length ? text.length : space >= start ? space + 1 : limit
@@ -39,18 +75,38 @@ export function raceView(s: Snapshot, p: Player) {
   // lead. Everyone else can chase the station immediately ahead.
   const rival = alive[danger ? s.cutoff - 1 : rank === 1 ? 1 : rank - 2]
   const gap = rival ? p.index - rival.index : 0
-  const threatened = rank === s.cutoff && !!alive[s.cutoff] && p.index - alive[s.cutoff].index <= 5
-  const close = !!rival && Math.abs(gap) < 8 && lead.index >= 10
+  const zh = s.lang === 'zh'
+  const nearGate = left <= (zh ? 7 : 25)
+  const approaching = left <= (zh ? 12 : 45)
+  const underway = lead.index >= (zh ? 3 : 10)
+  const threatened =
+    rank === s.cutoff && !!alive[s.cutoff] && p.index - alive[s.cutoff].index <= (zh ? 2 : 5)
+  const close = !!rival && Math.abs(gap) < (zh ? 3 : 8) && underway
   const pressure =
     s.phase === 'ready'
       ? 0
       : Math.max(
           s.cutoff === 1 ? 0.65 : 0.1,
           close ? 0.4 : 0,
-          danger && lead.index > 10 ? 0.6 : 0,
-          1 - Math.min(left / 45, 1),
+          danger && underway ? 0.6 : 0,
+          1 - Math.min(left / (zh ? 10 : 45), 1),
           p.errors === s.rules.maxErrors - 1 && p.errors ? 0.55 : 0,
         )
-  return { ordered, alive, rank, lead, left, danger, rival, gap, threatened, close, pressure }
+  return {
+    ordered,
+    alive,
+    rank,
+    lead,
+    left,
+    nearGate,
+    approaching,
+    underway,
+    danger,
+    rival,
+    gap,
+    threatened,
+    close,
+    pressure,
+  }
 }
 export type RaceView = ReturnType<typeof raceView>

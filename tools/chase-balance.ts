@@ -1,18 +1,21 @@
 /** Run the production simulation with a seeded typist. The first eight seconds
  * are excluded from proximity counts to avoid giving credit for a tied start.
  */
-import source from '../src/packs/distress.json'
-import sounding from '../src/packs/sounding.json'
-import ballast from '../src/packs/ballast.json'
-import midwatch from '../src/packs/midwatch.json'
+import { readFileSync, readdirSync } from 'node:fs'
+import { paceScale } from '../src/core/language.ts'
 import { parsePack, randomSource } from '../src/core/pack.ts'
 import { Match, makeRoster, type Difficulty } from '../src/core/match.ts'
 import { levels } from '../src/core/bots.ts'
-const packs = [sounding, ballast, source, midwatch]
-const packId = process.argv[3] ?? sounding.id
+const directory = new URL('../src/packs/', import.meta.url)
+const packs = readdirSync(directory)
+  .filter((file) => file.endsWith('.json'))
+  .map((file) => parsePack(JSON.parse(readFileSync(new URL(file, directory), 'utf8'))))
+  .filter((p) => p.rules?.format === 'chase')
+const packId = process.argv[3] ?? 'odd'
 const selected = packs.find((entry) => entry.id === packId)
 if (!selected) throw Error('Choose ' + packs.map((p) => p.id).join(', '))
-const pack = parsePack(selected)
+const pack = selected
+const zh = pack.lang === 'zh'
 console.log('Campaign:', pack.id)
 const trials = Number(process.argv[2] || 80)
 if (!Number.isInteger(trials) || trials < 1 || trials > 1000) throw Error('Use 1–1000 trials per row')
@@ -27,7 +30,7 @@ function race(skill: Difficulty, pace: number, seed: number, rate: number) {
   )
   const { s } = game,
     me = s.racers[0]
-  let at = s.start + 240 + rand() * 240
+  let at = s.start + 240 + rand() * 240 + (zh ? 45000 / pace : 0)
   let close = 0,
     checks = 0,
     fronts = 0,
@@ -35,21 +38,25 @@ function race(skill: Difficulty, pace: number, seed: number, rate: number) {
     duels = 0
   game.advance(s.start)
   while (s.phase === 'live' && me.status === 'typing') {
-    const char = s.text[me.index]
+    // Confirm 1–4 Han characters together. Keep sampling per English key.
+    const length = zh ? Math.min(s.text.length - me.index, 1 + Math.floor(rand() * 4)) : 1
+    const char = s.text.slice(me.index, me.index + length)
     const typo = rand() < rate
-    game.key(me.id, typo ? (char === 'w' ? 'q' : 'w') : char, at, s.round)
+    const wrong = zh ? char.slice(0, -1) + (char.endsWith('错') ? '字' : '错') : char === 'w' ? 'q' : 'w'
+    if (zh) at += (60000 / pace) * (length - 1)
+    game.key(me.id, typo ? wrong : char, at, s.round)
     const others = s.racers.filter((r) => r.bot && r.status !== 'out')
     if (at - s.start > 8000 && others.length) {
-      if (others.some((r) => Math.abs(me.index - r.index) <= 10)) close++
+      if (others.some((r) => Math.abs(me.index - r.index) <= (zh ? 2 : 10))) close++
       checks++
       if (s.cutoff === 1) duels++
       const delta = me.index - Math.max(...others.map((r) => r.index))
-      if (Math.abs(delta) >= 3) {
+      if (Math.abs(delta) >= (zh ? 1 : 3)) {
         if (lead && Math.sign(delta) !== lead) fronts++
         lead = Math.sign(delta)
       }
     }
-    at += (12000 / pace) * (0.67 + rand() * 0.66) + (typo ? 210 : 0)
+    at += (paceScale(pack.lang) / pace) * (0.67 + rand() * 0.66) + (typo ? (zh ? 420 : 210) : 0)
   }
   return {
     won: +(me.place === 1),
@@ -82,7 +89,7 @@ for (const [skill, pace, rate] of [
   const pct = (n: number) => Math.round(n * 100) + '%'
   rows.push({
     tier: levels[skill],
-    wpm: pace,
+    [zh ? 'cpm' : 'wpm']: pace,
     error: rate,
     win: pct(mean('won')),
     duel: pct(mean('final')),

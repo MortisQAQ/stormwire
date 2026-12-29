@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { accuracy, ranking, wpm, type Player, type Snapshot } from '../../core/match.ts'
-  import { corrections } from '../../core/rules.ts'
-  import { recoverAfter } from '../../core/chase.ts'
+  import { accuracy, ranking, speed, type Player, type Snapshot } from '../../core/match.ts'
+  import { correctionName } from '../../core/rules.ts'
+  import { recovery } from '../../core/chase.ts'
+  import { paceUnit } from '../../core/language.ts'
   import type { RaceView } from '../course.ts'
   import { asClock, two } from '../ui.ts'
   import RollingText from './RollingText.svelte'
@@ -25,6 +26,8 @@
   } = $props()
   let details = $state(false)
   const ready = $derived(s.phase === 'ready')
+  const zh = $derived(s.lang === 'zh')
+  const recoverAfter = $derived(recovery(s.lang))
   const left = $derived(s.until - s.now)
   const remaining = $derived(s.rules.maxErrors - p.errors)
   // Use the host's order and cut. Legacy packs can have safe seats between rounds.
@@ -34,7 +37,7 @@
   const rival = $derived(race?.rival ?? alive.filter((q) => q.id !== p.id)[s.cutoff - 1])
   const gap = $derived(rival ? p.index - rival.index : 0)
   const behind = $derived(!ready && rank > s.cutoff && (alive[0]?.index ?? 0) > 4)
-  const urgent = $derived(behind || (race?.threatened && race.left < 26))
+  const urgent = $derived(behind || (race?.threatened && race.nearGate))
   const delta = $derived(
     !rival || ready
       ? ''
@@ -43,7 +46,7 @@
         : (gap > 0 ? '领先 ' : behind ? '差 ' : '落后 ') + Math.abs(gap) + ' 字',
   )
   const notice = $derived.by(() => {
-    if (ready) return '准备　' + Math.max(1, Math.ceil(left / 1000))
+    if (ready) return (zh ? '切换中文输入法　' : '准备　') + Math.max(1, Math.ceil(left / 1000))
     if (wrongKey && bulletin.startsWith('过载')) return bulletin
     if (wrongKey)
       return remaining === 1
@@ -51,12 +54,14 @@
           ? '再错将过载'
           : '再错将断讯'
         : race
-          ? '错键 · 补打'
-          : corrections[s.rules.onError].name
+          ? zh
+            ? '错字「' + wrongKey + '」· 补打'
+            : '错键 · 补打'
+          : correctionName(s.rules.onError, s.lang)
     if (left <= 10000) return '倒计时　' + asClock(left)
     if (bulletin) return bulletin
-    if (!p.index) return '输入英文 · 下划线为空格'
-    if (race && (race.left <= 25 || (behind && race.left <= 45)))
+    if (!p.index) return zh ? '标点免打 · 错字照打' : '照原文打 · 下划线为空格'
+    if (race && (race.nearGate || (behind && race.approaching)))
       return (s.cutoff === 1 ? '冲刺' : '前 ' + s.cutoff + ' 名晋级') + '　·　' + race.left + ' 字'
     if (modHint) return modHint
     if (p.errors && race) return '连对 ' + (recoverAfter - (p.streak % recoverAfter)) + ' 字恢复一格'
@@ -102,12 +107,13 @@
         ></i>
       {/each}
     </div>
-    <span><b id="speed">{wpm(p, s)}</b> WPM</span>
+    <span><b id="speed">{speed(p, s)}</b> {paceUnit(s.lang)}</span>
   </div>
   {#key s.gates ? 0 : s.round}
     <RollingText
       paper
       text={s.text}
+      marks={s.marks}
       index={p.index}
       ghost={!ready && (alive[0]?.index ?? 0) > 3 ? rival?.index : undefined}
       onColumn={(_, rolled) => {

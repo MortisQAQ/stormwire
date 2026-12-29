@@ -4,6 +4,34 @@ import plan from './plan.json'
 type Context = CanvasRenderingContext2D
 const { gauge, tubes } = plan
 
+/** The cabinet has a printed WPM scale. Slip a second unit plate under
+ * the needle and the original glass for Chinese dispatches. */
+export function hanziPlate(c: Context) {
+  c.save()
+  c.translate(gauge.x - 2, gauge.y + 45)
+  const brass = c.createLinearGradient(0, -11, 0, 11)
+  brass.addColorStop(0, '#9c7346')
+  brass.addColorStop(0.16, '#ebcf94')
+  brass.addColorStop(1, '#bb915b')
+  c.fillStyle = brass
+  c.strokeStyle = '#634525'
+  c.beginPath()
+  c.roundRect(-30, -11, 60, 22, 3)
+  c.fill()
+  c.stroke()
+  c.fillStyle = '#3f2a19'
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.font = '700 14px "Songti SC", SimSun, serif'
+  c.fillText('字/分', 0, 1)
+  for (const x of [-25, 25]) {
+    c.beginPath()
+    c.arc(x, 0, 1.4, 0, 2 * Math.PI)
+    c.fill()
+  }
+  c.restore()
+}
+
 // Cage lamp and cold grating reflected in the curved cover, above the hand.
 const grating = new Path2D(
   'M-88 -23 Q-87 -36 -80 -44 L-74 -41 L-80 -21 Z M-79 -46 Q-72 -58 -63 -64 L-60 -60 L-73 -43 Z M-78 -20 L-72 -40 L-63 -36 L-68 -18 Z M-71 -43 L-58 -59 L-52 -53 L-62 -38 Z',

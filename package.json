@@ -1,6 +1,6 @@
 {
   "name": "stormwire",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "An open-source typing battle royale set in a flooded submarine relay station",
   "private": true,
   "type": "module",

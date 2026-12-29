@@ -1,8 +1,9 @@
 <script lang="ts">
   import { berth } from '../../art/line.ts'
   import RollingText from './RollingText.svelte'
-  import { accuracy, wpm, type Player, type Snapshot } from '../../core/match.ts'
-  import { recoverAfter } from '../../core/chase.ts'
+  import { accuracy, speed, type Player, type Snapshot } from '../../core/match.ts'
+  import { recovery } from '../../core/chase.ts'
+  import { paceUnit } from '../../core/language.ts'
   import type { RaceView } from '../course.ts'
   import { asClock } from '../ui.ts'
 
@@ -24,9 +25,10 @@
     bulletin: string
   } = $props()
   const ready = $derived(s.phase === 'ready')
+  const recoverAfter = $derived(recovery(s.lang))
   const quota = $derived(Math.min(race.alive.length, s.cutoff))
   const remaining = $derived(s.rules.maxErrors - p.errors)
-  const urgent = $derived(!ready && race.lead.index >= 10 && (race.danger || race.threatened))
+  const urgent = $derived(!ready && race.underway && (race.danger || race.threatened))
   const clock = $derived(
     s.until - s.now <= 15000
       ? asClock(s.until - s.now)
@@ -58,10 +60,10 @@
         (remaining === 1 ? '再错将过载' : '补打亮起的字符')
       )
     if (bulletin) return bulletin
-    if (!p.index) return '开始输入英文 · 亮条代表空格'
-    if (urgent && race.left < 25) return race.danger ? '冲刺！追上安全线' : '守住席位！'
+    if (!p.index) return s.lang === 'zh' ? '选词上屏 · 标点免打' : '开始输入英文 · 亮条代表空格'
+    if (urgent && race.nearGate) return race.danger ? '冲刺！追上安全线' : '守住席位！'
     if (p.errors) return '再连对 ' + (recoverAfter - (p.streak % recoverAfter)) + ' 字恢复一格'
-    if (s.cutoff === 1 && race.left <= 40) return '最后冲刺'
+    if (s.cutoff === 1 && race.approaching) return '最后冲刺'
     return modHint || (s.text[p.index] === ' ' ? '按空格键' : '')
   })
 </script>
@@ -77,7 +79,7 @@
       urgent,
       behind,
       duel: s.cutoff === 1,
-      siren: race.left <= 25,
+      siren: race.nearGate,
     },
   ]}
   data-stage={s.round}
@@ -90,7 +92,7 @@
     </div>
     <div class="gate-status">
       <span>{s.cutoff === 1 ? '决胜冲刺' : '前 ' + quota + ' 名晋级'}</span>
-      <b class={{ hot: race.left <= 25 }}>{s.cutoff === 1 ? '距终点' : '关闸还差'} {race.left} 字</b>
+      <b class={{ hot: race.nearGate }}>{s.cutoff === 1 ? '距终点' : '关闸还差'} {race.left} 字</b>
     </div>
     <div class="instruments">
       <div id="lamps" role="img" aria-label={'剩余 ' + remaining + ' 格信号'}>
@@ -133,6 +135,7 @@
   </div>
   <RollingText
     {onColumn}
+    marks={s.marks}
     text={s.text}
     index={p.index}
     ghost={!ready && race.lead.index > 3 ? race.rival?.index : undefined}
@@ -145,7 +148,7 @@
     >
       {hint}
     </b>
-    <span><b id="speed">{wpm(p, s)}</b> WPM　<b id="accurate">{accuracy(p)}%</b></span>
+    <span><b id="speed">{speed(p, s)}</b> {paceUnit(s.lang)}　<b id="accurate">{accuracy(p)}%</b></span>
   </div>
   <div
     id="stations"
@@ -172,7 +175,7 @@
         title={q.name + (q.bot ? ' · AI' : '')}
       >
         <div class="callsign">{self ? '你' : q.name}</div>
-        {#if duel && !out}<span class="duel-speed">{wpm(q, s)} WPM</span>{/if}
+        {#if duel && !out}<span class="duel-speed">{speed(q, s)} {paceUnit(s.lang)}</span>{/if}
         <div class="margin">
           {out
             ? '断讯'

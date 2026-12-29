@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Stormwire · English transmission pack v1",
-  "description": "UTF-8 JSON up to 32 KiB. The game also validates unique sentences after case folding.",
+  "title": "Stormwire · Transmission pack v1",
+  "description": "UTF-8 JSON up to 32 KiB. The game checks uniqueness after English case folding or Chinese punctuation removal.",
   "type": "object",
   "required": [
     "version",
@@ -26,15 +26,14 @@
       "pattern": "^(?=.*[^ ])[\\p{L}0-9 ._-]+$"
     },
     "lang": {
-      "const": "en"
+      "enum": ["en", "zh"]
     },
     "lines": {
       "type": "array",
       "maxItems": 240,
       "uniqueItems": true,
       "items": {
-        "type": "string",
-        "pattern": "^[A-Za-z]{1,16}(?: [A-Za-z]{1,16})+$"
+        "type": "string"
       }
     },
     "rules": {
@@ -93,9 +92,31 @@
         "type": "array",
         "minItems": 1,
         "items": {
-          "type": "string",
-          "minLength": 96,
-          "maxLength": 1200
+          "type": "string"
+        }
+      }
+    },
+    "if": { "properties": { "lang": { "const": "zh" } } },
+    "then": {
+      "properties": {
+        "lines": {
+          "items": {
+            "type": "string",
+            "description": "24–480 Han characters. Optional punctuation is printed automatically.",
+            "pattern": "^(?:[〇\\u3400-\\u4dbf\\u4e00-\\u9fff][，。！？、；：,.!?;:]?){24,480}$"
+          }
+        }
+      }
+    },
+    "else": {
+      "properties": {
+        "lines": {
+          "items": {
+            "type": "string",
+            "minLength": 96,
+            "maxLength": 1200,
+            "pattern": "^[A-Za-z]{1,16}(?: [A-Za-z]{1,16})+$"
+          }
         }
       }
     }
@@ -106,12 +127,38 @@
         "type": "array",
         "minItems": 3,
         "items": {
-          "type": "string",
-          "minLength": 12,
-          "maxLength": 76
+          "type": "string"
         }
       }
     },
+    "allOf": [
+      {
+        "if": { "properties": { "lang": { "const": "zh" } } },
+        "then": {
+          "properties": {
+            "lines": {
+              "items": {
+                "type": "string",
+                "description": "4–36 Han characters. Optional punctuation is printed automatically.",
+                "pattern": "^(?:[〇\\u3400-\\u4dbf\\u4e00-\\u9fff][，。！？、；：,.!?;:]?){4,36}$"
+              }
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "lines": {
+              "items": {
+                "type": "string",
+                "minLength": 12,
+                "maxLength": 76,
+                "pattern": "^[A-Za-z]{1,16}(?: [A-Za-z]{1,16})+$"
+              }
+            }
+          }
+        }
+      }
+    ],
     "if": {
       "type": "object",
       "required": [

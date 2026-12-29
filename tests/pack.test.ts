@@ -19,15 +19,16 @@ import {
 } from '../src/core/rules.ts'
 import { standard } from './support.ts'
 import cold from '../examples/cold-front.json'
+import shop from '../examples/paper-shop.json'
 import orbit from '../src/packs/orbit.json'
 
-test('only English letters and a single space can reach a match', () => {
+test('English mode accepts only a single letter or space', () => {
   for (const good of ['x', 'K', ' ']) assert.equal(letter(good), good.toLowerCase())
   for (const bad of ['', 'zz', 'x\n', 'ß', '字', '👋', '1', 'Shift', 'Tab', '\n', '\t', '!'])
     assert.equal(letter(bad), null)
 })
 test('BOM, title trimming, case and roundtrip of the shipped packs', () => {
-  for (const source of [standard, cold, orbit]) {
+  for (const source of [standard, cold, orbit, shop]) {
     const parsed = parsePack(source)
     assert.deepEqual(parsePackFile('\uFEFF' + JSON.stringify(parsed)), parsed)
   }

@@ -22,10 +22,12 @@ const launch = () =>
   chromium.launch({
     headless: true,
     executablePath: process.env.PW_EXECUTABLE_PATH,
-    args:
-      process.env.PW_LOW_MEMORY && !process.argv.includes('gpu')
+    args: [
+      ...(website ? ['--disable-quic'] : []),
+      ...(process.env.PW_LOW_MEMORY && !process.argv.includes('gpu')
         ? ['--disable-gpu', '--renderer-process-limit=2', '--js-flags=--max-old-space-size=96']
-        : [],
+        : []),
+    ],
   })
 const errors = []
 const connections = []
@@ -33,6 +35,7 @@ let browser
 async function tab(url = game, viewport = { width: 1280, height: 720 }, prepare, station = false) {
   const page = await browser.newPage({ viewport })
   page.setDefaultTimeout(website ? 45000 : 18000)
+  if (website) page.setDefaultNavigationTimeout(120000)
   page.on('pageerror', (error) => {
     errors.push(error.message)
     console.error(error.message)
@@ -137,6 +140,232 @@ function monitorInput() {
   )
 }
 
+// Use Chromium's IME path, including native composition events. This tests
+// game behavior around conversion, not a particular OS candidate dictionary.
+async function ime(page) {
+  const cdp = await page.context().newCDPSession(page)
+  return {
+    compose: (text) =>
+      cdp.send('Input.imeSetComposition', {
+        text,
+        selectionStart: text.length,
+        selectionEnd: text.length,
+      }),
+    commit: (text) => cdp.send('Input.insertText', { text }),
+  }
+}
+
+async function chinese() {
+  const initialCount = connections.length
+  const p = await tab(game, { width: 1600, height: 900 })
+  const choose = (value) => p.locator(value).click()
+  const selected = async (id) =>
+    assert.equal(await p.locator('[data-go=length][aria-pressed=true]').getAttribute('data-id'), id)
+  await selected('odd')
+  await choose('[data-go=language][data-lang=zh]')
+  await selected('zh-odd')
+  await choose('[data-go=length][data-id=zh-odd-short]')
+  await choose('[data-go=theme][data-theme=sea]')
+  await selected('zh-knocks')
+  await choose('[data-go=language][data-lang=en]')
+  await selected('knocks')
+  await choose('[data-go=theme][data-theme=fun]')
+  await selected('odd-short')
+  await choose('[data-go=language][data-lang=zh]')
+  await action(p, 'slower')
+  await selected('zh-odd-short')
+  assert.match(await p.locator('[data-go=skill]').innerText(), /20 字\/分/)
+  await shot(p, 'zh-menu')
+  await action(p, 'help')
+  assert.match(await p.locator('#modal').innerText(), /选词上屏/)
+  await escape(p)
+  await pressEnter(p)
+  const input = await ime(p)
+  await p.waitForSelector('.dispatch.ready')
+  const target = await prompt(p)
+  await input.compose('zh')
+  await input.commit(target.slice(0, 2))
+  assert.equal(await count(p), 0)
+  const line = await live(p)
+  assert.match(line, /^[\u4e00-\u9fff]+$/u)
+  assert.equal(line, target)
+  assert.ok(line.length >= 28 && line.length < 51)
+  assert.equal(await p.locator('#phrase').getAttribute('lang'), 'zh-CN')
+  assert.ok((await p.locator('#phrase .han-stop').count()) > 0)
+  await p.waitForSelector('#keys:focus', { state: 'attached' })
+  await input.compose('pin')
+  await input.compose('pinyin')
+  assert.equal(await p.locator('#keys').inputValue(), 'pinyin')
+  assert.equal(await count(p), 0)
+  await shot(p, 'zh-preedit')
+  await input.compose('')
+  await p.keyboard.type('abc')
+  await p.keyboard.insertText('。')
+  await p.locator('#keys').evaluate(
+    (el, text) => {
+      for (const inputType of ['insertFromDrop', 'insertFromPaste', 'insertReplacementText']) {
+        const init = { inputType, data: text, bubbles: true, cancelable: true }
+        if (el.dispatchEvent(new InputEvent('beforeinput', init))) throw Error('allowed ' + inputType)
+        el.dispatchEvent(new InputEvent('input', init))
+      }
+    },
+    line.slice(0, 6),
+  )
+  assert.equal(await count(p), 0)
+  assert.equal(await p.locator('#lamps .off').count(), 0)
+  await input.compose('xuan')
+  await input.commit(line.slice(0, 4))
+  assert.equal(await count(p), 4)
+  assert.equal(await p.locator('.current').textContent(), line[4])
+  assert.equal(await p.locator('#keys').inputValue(), '')
+  await shot(p, 'zh')
+  await p.keyboard.insertText(line.slice(4, 7) + '錯誤候選')
+  assert.equal(await count(p), 7)
+  assert.equal(await p.locator('#lamps .off').count(), 1)
+  assert.match(await p.locator('#guide').innerText(), /錯/)
+  await p.keyboard.insertText(line.slice(7, 10) + '，' + line.slice(10, 15))
+  assert.equal(await count(p), 15)
+  assert.equal(await p.locator('#lamps .off').count(), 0)
+  for (const [w, h] of [
+    [320, 568],
+    [390, 844],
+    [640, 360],
+    [1600, 900],
+  ]) {
+    await resizeView(p, w, h)
+    assert.equal(await p.locator('.focus-row .current').textContent(), line[15])
+    assert.ok(
+      await p.locator('#monitor').evaluate((el) => {
+        const rect = el.getBoundingClientRect()
+        return [...el.querySelectorAll('.type-row .char,.han-stop,#guide')].every((c) => {
+          const box = c.getBoundingClientRect()
+          return (
+            box.left >= rect.left - 1 &&
+            box.right <= rect.right + 1 &&
+            box.top >= rect.top - 1 &&
+            box.bottom <= rect.bottom + 1
+          )
+        })
+      }),
+      'Han characters fit the paper at ' + w,
+    )
+    if (w === 390) await shot(p, 'zh-portrait')
+  }
+  await escape(p)
+  await p.waitForSelector('#modal')
+  await escape(p)
+  await p.waitForSelector('#keys:focus', { state: 'attached' })
+  await action(p, 'settings')
+  await p.selectOption('#scene', 'station')
+  await escape(p)
+  await p.waitForSelector('.chase #phrase')
+  await p.waitForSelector('#keys:focus', { state: 'attached' })
+  await input.compose('shi')
+  await input.commit(line.slice(15, 19))
+  assert.equal(await count(p), 19)
+  await shot(p, 'zh-station')
+  await action(p, 'settings')
+  await p.selectOption('#scene', 'night')
+  await escape(p)
+  await p.waitForSelector('#keys:focus', { state: 'attached' })
+  await p.keyboard.insertText(line.slice(19))
+  await p.waitForSelector('.result')
+  assert.match(await p.locator('.endcopy .metrics').innerText(), /字\/分/)
+  await action(p, 'exit')
+  await p.waitForSelector('.night-menu')
+  await selected('zh-odd-short')
+  await action(p, 'packs')
+  await action(p, 'editor')
+  assert.equal(await p.locator('#pack-lang').inputValue(), 'zh')
+  await p.fill('#title', '只差一个字')
+  await p.fill('#sentences', '年年有余。\n年年有鱼呀。\n今年也有一条鱼。')
+  await action(p, 'savepack')
+  await p.waitForSelector('#modal', { state: 'detached' })
+  await pressEnter(p)
+  assert.equal(await live(p), '年年有余')
+  await p.keyboard.insertText('年年有鱼')
+  assert.equal(await count(p), 3)
+  assert.equal(await p.locator('#lamps .off').count(), 1)
+  await p.keyboard.insertText('余')
+  await p.waitForSelector('.pass')
+  await p.close()
+  assert.equal(connections.length, initialCount)
+  console.log(
+    'Chinese theme, IME cancel and commit, punctuation, prefix, pause, both desks, narrow layouts and workshop verified',
+  )
+}
+
+async function chineseRoom() {
+  const host = website ? { url: website, close: async () => {} } : await hostGame()
+  try {
+    const url = new URL(host.url)
+    url.searchParams.set('pack', 'zh-odd-short')
+    url.searchParams.set('pace', '72')
+    const a = await tab(url.href)
+    const strokes = []
+    a.on('websocket', (socket) =>
+      socket.on('framesent', ({ payload }) => {
+        const msg = JSON.parse(payload)
+        if (msg.t === 'type') strokes.push(msg.key)
+      }),
+    )
+    await action(a, 'friends')
+    await a.fill('#call', 'Moon')
+    await action(a, 'create')
+    const code = await a.locator('.code').innerText()
+    assert.match(code, /^[A-Z0-9]{5}$/)
+    const link = new URL(host.url)
+    link.hash = 'room=' + code
+    const b = await tab(link.href)
+    await b.fill('#call', 'Sun')
+    await action(b, 'join')
+    await b.waitForSelector('.code')
+    if (website && process.env.STORMWIRE_TEST_WIRE)
+      assert.equal(connections.at(-1), process.env.STORMWIRE_TEST_WIRE)
+    await a.waitForSelector('[data-go=start]:enabled')
+    await action(a, 'start')
+    const [line, other] = await Promise.all([live(a), live(b)])
+    assert.equal(other, line)
+    assert.match(line, /^[\u4e00-\u9fff]+$/u)
+    const input = await ime(a)
+    await input.compose('xuan')
+    await input.compose('')
+    await input.compose('ci')
+    assert.equal(await count(a), 0)
+    assert.deepEqual(strokes, [])
+    await input.commit(line.slice(0, 4) + '錯不上传')
+    await b.waitForFunction(() => document.querySelector('.dispatch')?.dataset.gap === '-4')
+    assert.deepEqual(strokes, [line.slice(0, 4) + '錯'])
+    assert.equal(await count(a), 4)
+    assert.equal(await a.locator('#lamps .off').count(), 1)
+    await b.keyboard.insertText(line.slice(0, 7))
+    await a.waitForFunction(() => document.querySelector('.dispatch')?.dataset.gap === '-3')
+    await shot(a, 'zh-room')
+    for (let i = 4; i < line.length; i += 6) {
+      await a.keyboard.insertText(line.slice(i, i + 6))
+      await a.waitForTimeout(140)
+    }
+    await Promise.all([a.waitForSelector('.result'), b.waitForSelector('.result')])
+    await Promise.all([action(a, 'scores'), action(b, 'scores')])
+    assert.match(await a.locator('.row.self').innerText(), /冠军/)
+    assert.match(await b.locator('.row:not(.self)').innerText(), /Moon.*冠军/s)
+    await action(a, 'return')
+    await b.waitForSelector('.code')
+    await action(a, 'start')
+    const [next, again] = await Promise.all([live(a), live(b)])
+    assert.equal(next, again)
+    assert.notEqual(next, line)
+    await a.close()
+    await b.waitForSelector('.result')
+    await b.close()
+    console.log(
+      'Chinese PVP, candidate privacy, authoritative progress, two shared draws and disconnect verified',
+    )
+  } finally {
+    await host.close()
+  }
+}
+
 async function night() {
   const p = await tab(game, { width: 1600, height: 900 }, monitorInput)
   const measure = async (watch = false) =>
@@ -202,6 +431,7 @@ async function night() {
     await resizeView(p, width, height)
     assert.deepEqual(await measure(), [], width + ' × ' + height + ' menu')
   }
+  await p.locator('[data-go=theme][data-theme=sea]').click()
   await p.locator('[data-go=length][data-id=knocks]').click()
   await action(p, 'faster')
   assert.match(await p.locator('[data-go=skill]').innerText(), /72 WPM/)
@@ -1313,6 +1543,8 @@ async function gpu() {
 }
 
 const cases = {
+  chinese,
+  chineseRoom,
   night,
   station,
   porthole,

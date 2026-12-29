@@ -1,7 +1,8 @@
 <script lang="ts">
   import Phrase from './Phrase.svelte'
-  import { ranking, wpm, accuracy, type Snapshot, type Player } from '../../core/match.ts'
-  import { corrections } from '../../core/rules.ts'
+  import { ranking, speed, accuracy, type Snapshot, type Player } from '../../core/match.ts'
+  import { correctionName } from '../../core/rules.ts'
+  import { paceUnit } from '../../core/language.ts'
   import { two, asClock } from '../ui.ts'
   let {
     s,
@@ -27,11 +28,11 @@
         '错键 ' +
         (wrongKey === ' ' ? '空格' : wrongKey.toUpperCase()) +
         ' · ' +
-        (remaining === 1 ? '再错即断讯' : corrections[s.rules.onError].name)
+        (remaining === 1 ? '再错即断讯' : correctionName(s.rules.onError, s.lang))
       )
     if (s.text[p.index] === ' ') return '按空格键'
     if (remaining === 1) return '再错一次即断讯'
-    if (!p.index) return '开始输入英文'
+    if (!p.index) return s.lang === 'zh' ? '输入中文 · 标点免打' : '开始输入英文'
     if (rank > s.cutoff) {
       const gap = ordered[s.cutoff - 1].index - p.index
       return gap > 0 ? '距晋级线 ' + gap + ' 字符' : '进度持平 · 抢先一步'
@@ -59,7 +60,7 @@
       </span>
     </div>
   </div>
-  {#key s.round}<Phrase text={s.text} index={p.index} />{/key}
+  {#key s.round}<Phrase text={s.text} marks={s.marks} index={p.index} />{/key}
   <div class="distance">
     <i id="myline" style:width={(100 * p.index) / s.text.length + '%'}></i>
     {#if challenger && !ready && challenger.index > 0}
@@ -84,7 +85,8 @@
       {guide}
     </span>
     <div>
-      <b id="speed">{wpm(p, s)}</b> WPM<span class="sep"></span><b id="accurate">{accuracy(p)}%</b> 准确率
+      <b id="speed">{speed(p, s)}</b>
+      {paceUnit(s.lang)}<span class="sep"></span><b id="accurate">{accuracy(p)}%</b> 准确率
     </div>
   </div>
   <div id="board" data-count={racers.length}>

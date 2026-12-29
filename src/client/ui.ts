@@ -9,7 +9,7 @@ export const dialogs = {
   skill: ['对手配速', 'level'],
   help: ['玩法说明', 'help'],
   packs: ['题库工坊', 'folder'],
-  editor: ['新建英文题库', 'book'],
+  editor: ['新建题库', 'book'],
   remove: ['移除本地题库', 'trash'],
   friends: ['好友房间', 'group'],
   invite: ['邀请好友', 'copy'],

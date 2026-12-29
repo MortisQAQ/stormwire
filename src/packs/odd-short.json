@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "odd-short",
+  "title": "当心拼写",
+  "lang": "en",
+  "rules": {
+    "format": "chase",
+    "onError": "word",
+    "maxErrors": 3
+  },
+  "lines": [
+    "i am writing a book about how to stop putting things off the first chapter is called tomorrow the second chapter is called tomorow i know there is a letter missing i have put it on a list of things to do on monday",
+    "the bus driver said next stop the museum then next stop the museum then next stop the musuem i looked up from my phone and saw three tired men in blue jackets moving the entire museum a little farther down the road",
+    "my little sister asked me to draw a square with three sides so i drew the top and the left and the right she leaned over the table with a pencil drew a little man walking out of the bottom and whispered he is free",
+    "there is a very small sign on the inside of my fridge it says close the door i am dressing i once stood there for a whole minute just to see what would happen then a little bottle of salad put its cap back on",
+    "please send the form from the farm to the firm the firm will then send the form from the firm to the farm if you have followed all of that please tell me why there is a very large cow waiting in the lobby",
+    "the first rule of the quiet club is that we do not talk about the quiet club the second rule is that we do not talk about the quilt club the meetings are on the same night and the walls are very very thin",
+    "the train was on time the train was on time the train was on time the rain was on time the station master put down his pen and opened an umbrella at exactly nine the passengers on platform three began to swim",
+    "on the way home i saw a dog sitting under a sign that said lost dog i called the number and a phone rang somewhere under the dog neither of us was quite sure who should answer it so we let it go to voicemail",
+    "my new keyboard has two keys marked shift the man at the shop said one is for the day shift and one is for the night shift i asked about the space bar and he said it was a lovely place to drink but a bit far to walk",
+    "we ordered a cake that said happy birthday in blue and please leave the rest blank the bakery called to ask how big we wanted the word blank i said very small they sent us a blue cake the size of a postage stamp with a single enormous candle",
+    "the lady at the post office asked if my parcel contained anything fragile i thought about the six poems inside and said yes she gave me a roll of tape and very quietly said you might want to work on the ending",
+    "my friend bet me i could not type the word banana with my eyes closed i said watch this banana banana banananana i opened my eyes he was on the floor laughing the hard part it turns out is knowing when to stop"
+  ]
+}

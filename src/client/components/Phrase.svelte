@@ -1,9 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  let { text, index }: { text: string; index: number } = $props()
+  import type { Marks } from '../../core/language.ts'
+  let { text, index, marks }: { text: string; index: number; marks?: Marks } = $props()
   let phrase: HTMLDivElement
   const words = $derived(
-    Array.from(text.matchAll(/[a-z]+ ?/g), (m) => ({ word: m[0], offset: m.index! })),
+    marks
+      ? Array.from(text, (word, offset) => ({ word, offset }))
+      : Array.from(text.matchAll(/[a-z]+ ?/g), (m) => ({ word: m[0], offset: m.index! })),
   )
   // Refit at the start of a round or when the available space changes, never on a key.
   function fit() {
@@ -31,7 +34,14 @@
 </script>
 
 <div class="typebox">
-  <div class="phrase" id="phrase" bind:this={phrase} role="group" lang="en" aria-label={text}>
+  <div
+    class="phrase"
+    id="phrase"
+    bind:this={phrase}
+    role="group"
+    lang={marks ? 'zh-CN' : 'en'}
+    aria-label={text}
+  >
     {#each words as token}
       <span class="word">
         {#each token.word as ch, j}<span
@@ -41,7 +51,9 @@
             ]}
           >
             {ch}
-          </span>{/each}
+          </span>{#if marks?.[token.offset + j]}<span class="han-stop">
+              {marks[token.offset + j]}
+            </span>{/if}{/each}
       </span>
     {/each}
   </div>

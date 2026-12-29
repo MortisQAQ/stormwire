@@ -2,14 +2,17 @@
   import { onMount } from 'svelte'
   import { carriageX } from '../../art/optics.ts'
   import { wrapRows } from '../course.ts'
+  import type { Marks } from '../../core/language.ts'
   let {
     text,
+    marks,
     index,
     ghost,
     onColumn,
     paper = false,
   }: {
     text: string
+    marks?: Marks
     index: number
     ghost?: number
     paper?: boolean
@@ -17,7 +20,7 @@
   } = $props()
   let box: HTMLDivElement
   let columns = $state(37)
-  const width = $derived(paper ? 28 : columns)
+  const width = $derived(marks ? (paper ? 16 : columns === 22 ? 12 : 20) : paper ? 28 : columns)
   onMount(() => {
     if (paper) return
     const update = () => (columns = box.offsetWidth < 550 ? 22 : 37)
@@ -26,7 +29,7 @@
     observer.observe(box)
     return () => observer.disconnect()
   })
-  const lines = $derived(wrapRows(text, width))
+  const lines = $derived(wrapRows(text, width, marks))
   const active = $derived(
     Math.max(
       0,
@@ -39,18 +42,21 @@
   let highRow = 0,
     lastWidth = 0
   $effect(() => {
-    const column = index - (lines[active]?.start ?? index)
+    const origin = lines[active]?.start ?? index
+    let column = index - origin
+    if (marks) for (let i = origin; i < index; i++) if (marks[i]) column += 0.5
     // Reflow, a correction or a second crossing of the same row are silent.
     const advance = width === lastWidth && active > highRow
     highRow = width === lastWidth ? Math.max(highRow, active) : active
     lastWidth = width
-    onColumn(paper ? column : carriageX(column, width), advance)
+    onColumn(paper ? column : carriageX((column * columns) / width, columns), advance)
   })
 </script>
 
 <div
   id="phrase"
   class={paper ? 'typescript' : 'transmission'}
+  lang={marks ? 'zh-CN' : 'en'}
   role="group"
   aria-label={text}
   bind:this={box}
@@ -74,7 +80,7 @@
             ]}
           >
             {c}
-          </span>
+          </span>{#if marks?.[row.start + i]}<span class="han-stop">{marks[row.start + i]}</span>{/if}
         {/each}
       {/if}
     </div>

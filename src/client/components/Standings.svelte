@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ranking, accuracy, wpm, type Snapshot, type Player } from '../../core/match.ts'
+  import { ranking, accuracy, speed, type Snapshot, type Player } from '../../core/match.ts'
+  import { paceUnit } from '../../core/language.ts'
   import type { screenFor } from '../session.ts'
   import { type Actions, two, asClock } from '../ui.ts'
   import { icon } from '../icons.ts'
@@ -53,7 +54,7 @@
 
 {#snippet metrics()}
   <div class="metrics">
-    <div><strong>{wpm(p, s)}</strong> WPM</div>
+    <div><strong>{speed(p, s)}</strong> {paceUnit(s.lang)}</div>
     <div><strong>{accuracy(p)}%</strong> 准确率</div>
     <div><strong>{p.misses}</strong> 失误</div>
   </div>

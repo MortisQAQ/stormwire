@@ -1,0 +1,153 @@
+/* Keep the same optical frame in both languages. Marks take half a cell
+   in the line breaker and never get a cursor or a rival indicator. */
+#phrase[lang='zh-CN'] {
+  font-family:
+    'Source Han Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'STZhongsong', 'SimSun', 'Microsoft YaHei',
+    serif;
+  font-weight: 500;
+  letter-spacing: 0;
+  font-kerning: none;
+}
+.typescript[lang='zh-CN'] {
+  font-size: 5.55cqw;
+  padding: 0 0 0 0.55cqw;
+}
+#phrase[lang='zh-CN'] .char {
+  display: inline-block;
+  width: 1.1em;
+  text-align: center;
+}
+#phrase .han-stop {
+  display: inline-block;
+  width: 0.55em;
+  text-indent: -0.09em;
+  text-align: left;
+  font-weight: 400;
+  color: var(--copy);
+  opacity: 0.77;
+}
+.dispatch:not(.ready) [lang='zh-CN'] .current::before {
+  top: 0.18em;
+  left: -0.025em;
+}
+.dispatch.miss [lang='zh-CN'] .current::after {
+  bottom: 0.04em;
+}
+.dispatch [lang='zh-CN'] .ghost:not(.current)::after {
+  bottom: -0.025em;
+}
+#keys.ime {
+  position: fixed;
+  z-index: 7;
+  top: var(--ime-top, 59%);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(76vw, 18em);
+  height: 2em;
+  font:
+    500 clamp(16px, 1.12vw, 22px) / 1.3 var(--mono),
+    var(--font);
+  text-align: center;
+  padding-inline: 0.7em;
+  border-radius: 3px;
+  outline: none;
+  color: #22170e;
+  caret-color: #8d2f1d;
+}
+/* The IME owns this input during composition. Its candidate window follows
+   the native caret. Hide the empty field without removing it from layout. */
+#keys.ime[data-composing] {
+  opacity: 1;
+  background: linear-gradient(100deg, #c4a17b, #efd6af 35%, #e8caa7 70%, #c6a480);
+  box-shadow:
+    inset 0 -2px #85553277,
+    0 4px 14px #0009;
+}
+#keys.ime::selection {
+  background: #673420;
+  color: #faefda;
+}
+.send-row,
+.language-picker {
+  display: inline-flex;
+  align-items: center;
+}
+.send-row {
+  gap: clamp(28px, 2.35cqw, 48px);
+}
+.language-picker {
+  white-space: nowrap;
+  font: 500 max(14px, 1cqw) / 1.35 var(--font);
+  letter-spacing: 0.08em;
+  gap: 0.65em;
+}
+.language-picker button {
+  position: relative;
+  font: inherit;
+  letter-spacing: inherit;
+  min-height: 32px;
+  color: inherit;
+}
+.language-picker button + button {
+  padding-left: 0.72em;
+}
+.language-picker button + button::before {
+  content: '';
+  position: absolute;
+  width: 1px;
+  height: 0.85em;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  background: currentColor;
+  opacity: 0.38;
+}
+.night-menu .language-picker button[aria-pressed='true'] {
+  color: #ffd5a0;
+}
+.night-menu .language-picker button[aria-pressed='false'] {
+  color: #a0aea9;
+}
+.homecopy .language-picker {
+  font-size: inherit;
+}
+.homecopy .language-picker + .language-picker {
+  margin-inline-start: 1.4em;
+}
+.night-menu {
+  row-gap: clamp(1px, 0.58cqw, 14px);
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .night-menu {
+    row-gap: 0;
+  }
+}
+.homecopy .language-picker button[aria-pressed='true'] {
+  color: var(--red);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.pack-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(92px, 28%);
+  gap: 12px;
+}
+.pack-identity select,
+.pack-identity input {
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin-top: 5px;
+}
+@media (max-width: 420px) {
+  .night-menu .send small {
+    display: none;
+  }
+  .send-row {
+    gap: 10cqw;
+  }
+  .tuning {
+    gap: 2cqw;
+    letter-spacing: 0.03em;
+  }
+}

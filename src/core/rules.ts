@@ -1,3 +1,5 @@
+import { paceScale, type Language } from './language.ts'
+
 /** Pure, deterministic rule presets. Both browser and server import this file.
  * To add a format, implement one cutoff function and cover every roster size in tests.
  * A format always eliminates at least one station and leaves at least one qualifier.
@@ -51,15 +53,28 @@ export function totalRounds(format: Format, n: number) {
   }
   return rounds
 }
-export function correctedIndex(rule: Correction, text: string, index: number): number {
+export function correctedIndex(
+  rule: Correction,
+  text: string,
+  index: number,
+  lang: Language = 'en',
+): number {
+  if (lang === 'zh' && rule === 'word') return Math.max(0, index - 2)
   return corrections[rule].index(text, index)
 }
-export function roundTime(text: string) {
-  return Math.max(23000, Math.round((text.length * 12000) / 13) + 3000)
+export function roundTime(text: string, lang: Language = 'en') {
+  return Math.max(23000, Math.round((text.length * paceScale(lang)) / 13) + 3000)
 }
-export function ruleSummary(rule: Rules) {
+export function correctionName(rule: Correction, lang: Language = 'en') {
+  return lang === 'zh' && rule === 'word' ? '回退至多 2 字' : corrections[rule].name
+}
+export function ruleSummary(rule: Rules, lang: Language = 'en') {
   if (rule.format === 'chase') {
-    const consequence = { retry: '原位补打', word: '回退至多 6 字', line: '回退至多 12 字' }
+    const consequence = {
+      retry: '原位补打',
+      word: lang === 'zh' ? '回退至多 2 字' : '回退至多 6 字',
+      line: lang === 'zh' ? '回退至多 4 字' : '回退至多 12 字',
+    }
     return '长波追逐 · ' + rule.maxErrors + ' 格信号 · ' + consequence[rule.onError]
   }
   return (
@@ -67,6 +82,6 @@ export function ruleSummary(rule: Rules) {
     ' · ' +
     rule.maxErrors +
     ' 次失误断讯 · ' +
-    corrections[rule.onError].name
+    correctionName(rule.onError, lang)
   )
 }

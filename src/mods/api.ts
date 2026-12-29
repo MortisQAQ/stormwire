@@ -3,6 +3,8 @@
  * a workshop file. Downloadable content uses src/core/pack.ts instead.
  */
 export type GameEvent =
+  /** One scored commit. On a miss only the last character is wrong.
+   * Chinese commits can contain several characters. No raw pinyin. */
   | { type: 'key'; key: string; wrong: boolean }
   | { type: 'count'; remaining: number }
   | { type: 'pass' | 'win' | 'lose' | 'danger' }

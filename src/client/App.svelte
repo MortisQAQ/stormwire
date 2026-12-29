@@ -6,7 +6,7 @@
   import Dispatch from './components/Dispatch.svelte'
   import watchUrl from '../../assets/watch.webp'
   import { levels, isPace } from '../core/bots.ts'
-  import { raceView } from './course.ts'
+  import { quickPacks, raceView } from './course.ts'
   import { keyboard } from './keyboard.ts'
   import { Library, type Settings } from './library.ts'
   import { builtins, mods } from './catalog.ts'
@@ -35,9 +35,20 @@
   const invited = invitedCode()
   const requested = Number(params.get('pace'))
   const trial = isPace(requested) && !invited
-  const preview = invited ? undefined : lib.builtin.find((p) => p.id === params.get('pack'))
+  const language = params.get('lang')
+  const preview = invited
+    ? undefined
+    : lib.builtin.find(
+        (p) =>
+          p.id ===
+          (params.get('pack') ??
+            (language === 'zh' || language === 'en' ? quickPacks.fun[language][1] : '')),
+      )
   let settings = $state.raw({ ...lib.settings, pace: trial ? requested : lib.settings.pace })
-  let pack = $state.raw(preview ?? (trial ? lib.builtin[0] : lib.pack))
+  // Preserve the course in pace-only links shared before 0.5.
+  let pack = $state.raw(
+    preview ?? (trial ? lib.builtin.find((p) => p.id === 'sounding') : undefined) ?? lib.pack,
+  )
   let client = $state.raw(initialState())
   let panel = $state<Panel>()
   let notice = $state('')
@@ -58,6 +69,38 @@
   const mode = $derived(s && me ? screenFor(s, me, client.watching) : undefined)
   const race = $derived(s?.gates && me && mode === 'live' ? raceView(s, me) : undefined)
   const active = $derived(!!s && mode !== 'result')
+  const chinese = $derived(s?.lang === 'zh' && mode === 'live' && !panel)
+  const accepting = $derived(chinese && s?.phase === 'live')
+  let lastClack = -1000
+  function clack(key: string) {
+    lastClack = performance.now()
+    view.press(key)
+    audio.key(key === ' ')
+  }
+  function refocus() {
+    if (chinese && !document.hidden && document.activeElement !== input)
+      input.focus({ preventScroll: true })
+  }
+  $effect(() => {
+    if (!chinese) {
+      if (input && document.activeElement === input) input.blur()
+      return
+    }
+    // Anchor native IME candidates just below the sheet, outside the copy.
+    const place = () => {
+      const paper = monitor.getBoundingClientRect()
+      input.style.setProperty('--ime-top', Math.min(innerHeight - 46, paper.bottom + 12) + 'px')
+    }
+    place()
+    refocus()
+    const observer = new ResizeObserver(place)
+    observer.observe(monitor)
+    window.addEventListener('resize', place)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', place)
+    }
+  })
   const scene = $derived(!settings.night ? 'station' : !s && !client.room ? 'descent' : 'watch')
   $effect(() => {
     // Subscribe before onMount creates the renderer. Optional chaining on
@@ -145,10 +188,14 @@
     extensions.dispatch(event)
     switch (event.type) {
       case 'key': {
-        view.press(event.key, event.wrong)
-        audio.key(event.key === ' ')
+        // Physical pinyin keys already fired their own mechanical sounds.
+        // Touch and handwriting commits get a single confirmation stroke.
+        if (s?.lang !== 'zh' || performance.now() - lastClack > 100) {
+          view.press(event.key, event.wrong)
+          audio.key(event.key === ' ')
+        }
         missAt = undefined
-        wrongKey = event.wrong ? event.key : ''
+        wrongKey = event.wrong ? event.key.slice(-1) : ''
         if (event.wrong) {
           audio.miss()
           screenCue('miss')
@@ -225,6 +272,7 @@
       view?.standby(
         client.room?.pace ?? settings.pace,
         client.room?.fill ? 8 : client.room?.people.length,
+        (client.room?.lang ?? pack.lang) === 'zh',
       )
       return
     }
@@ -362,16 +410,24 @@
     })
     view.scene(scene)
     view.motion(settings.reduced)
-    view.standby(settings.pace)
+    view.standby(settings.pace, 8, pack.lang === 'zh')
     renderer = view.info().renderer
     mix()
     if (invitedCode()) show('friends')
     const detach = keyboard(
       input,
-      () => ({ modal: !!panel, active, online: !!client.room, enter: enterAction() }),
+      () => ({
+        modal: !!panel,
+        active,
+        online: !!client.room,
+        enter: enterAction(),
+        lang: s?.lang,
+        live: accepting,
+      }),
       go,
       (key) => session.strike(key, performance.now()),
       notify,
+      clack,
     )
     let frame = 0,
       lastStep = 0
@@ -399,6 +455,10 @@
 
 <svelte:document onvisibilitychange={visibility} onpointerdown={focusKeys} />
 <svelte:window
+  onfocus={refocus}
+  onclick={() => {
+    if (chinese) refocus()
+  }}
   onpagehide={() => {
     if (client.room || client.connecting) session.exit()
   }}
@@ -407,7 +467,7 @@
   <div
     id="watch"
     class={{
-      danger: race && (race.danger || race.threatened) && race.lead.index > 10,
+      danger: race && (race.danger || race.threatened) && race.underway,
       fault: !!wrongKey,
     }}
   >
@@ -468,7 +528,14 @@
     {:else if settings.night}
       <Descent {pack} {settings} {actions} />
     {:else}
-      <Home {pack} skill={settings.skill} pace={settings.pace} pick={actions.skill} {go} />
+      <Home
+        {pack}
+        skill={settings.skill}
+        pace={settings.pace}
+        pick={actions.skill}
+        select={actions.select}
+        {go}
+      />
     {/if}
   </section>
   <div id="alert" bind:this={alert} aria-hidden="true"></div>
@@ -492,11 +559,12 @@
   id="keys"
   bind:this={input}
   type="text"
-  lang="en"
+  lang={chinese ? 'zh-CN' : 'en'}
+  class={{ ime: chinese }}
   autocomplete="off"
   autocapitalize="off"
   autocorrect="off"
   spellcheck="false"
-  aria-label="输入英文电文"
+  aria-label={chinese ? '输入中文电文，选词上屏，标点自动跳过' : '输入英文电文'}
   tabindex="-1"
 />

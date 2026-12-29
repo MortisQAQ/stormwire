@@ -7,6 +7,7 @@
   import { difficulties } from '../../core/match.ts'
   import type { Pack } from '../../core/pack.ts'
   import { ruleSummary, rulesFor } from '../../core/rules.ts'
+  import { paceUnit, languageName } from '../../core/language.ts'
   let {
     pack,
     settings,
@@ -96,11 +97,13 @@
     </form>
     <div class="divider"></div>
     <h3>新建房间 · 2–8 人</h3>
-    <p class="sub">{pack.title} · {ruleSummary(rulesFor(pack.rules))}</p>
+    <p class="sub">
+      {languageName[pack.lang]} · {pack.title} · {ruleSummary(rulesFor(pack.rules), pack.lang)}
+    </p>
     <label class="check">
       <input type="checkbox" id="fill" bind:checked={fill} />用电脑补足 8 台（{pack.rules?.format ===
       'chase'
-        ? settings.pace + ' WPM'
+        ? settings.pace + ' ' + paceUnit(pack.lang)
         : difficulties[settings.skill]}）
     </label>
     <button

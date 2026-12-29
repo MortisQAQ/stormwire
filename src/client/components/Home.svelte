@@ -5,17 +5,26 @@
   import type { Pack } from '../../core/pack.ts'
   import type { Actions } from '../ui.ts'
   import { passageLengths } from '../course.ts'
+  import { paceScale, paceUnit } from '../../core/language.ts'
+  import LanguagePicker from './LanguagePicker.svelte'
   let {
     pack,
     skill,
     pace,
     pick,
+    select,
     go,
-  }: { pack: Pack; skill: Difficulty; pace: number; pick: Actions['skill']; go: Actions['go'] } =
-    $props()
+  }: {
+    pack: Pack
+    skill: Difficulty
+    pace: number
+    pick: Actions['skill']
+    select: Actions['select']
+    go: Actions['go']
+  } = $props()
   const rules = $derived(rulesFor(pack.rules))
   const lengths = $derived(passageLengths(pack))
-  const seconds = $derived(Math.round((lengths.average * 12) / pace))
+  const seconds = $derived(Math.round((lengths.average * paceScale(pack.lang)) / pace / 1000))
 </script>
 
 <div class="homecopy">
@@ -29,9 +38,9 @@
   </p>
   <p class="subtitle">
     {#if rules.format === 'chase'}
-      <b>8</b> 舱争夺<i>/</i>英文约 {lengths.average} 字<i>/</i>领先累积
+      <LanguagePicker {pack} {select} /><i>/</i>约 {lengths.average} 字
     {:else}
-      <b>8</b> 个舱位<i>/</i><b>{totalRounds(rules.format, 8)}</b> 轮淘汰<i>/</i>仅限英文
+      <LanguagePicker {pack} {select} /><i>/</i><b>{totalRounds(rules.format, 8)}</b> 轮淘汰
     {/if}
   </p>
   <div class="bar">
@@ -46,7 +55,7 @@
 <div class="tuner">
   <div class="dial-label">
     <span>对手配速</span>
-    <b>{rules.format === 'chase' ? pace + ' WPM' : '难度'}</b>
+    <b>{rules.format === 'chase' ? pace + ' ' + paceUnit(pack.lang) : '难度'}</b>
   </div>
   <div class="pace-grid" role="group" aria-label="对手配速">
     {#each levels as level, i}
@@ -55,7 +64,8 @@
         data-id={i}
         aria-pressed={rules.format === 'chase' ? pace === level : skill === i}
         onclick={() => pick(i as Difficulty)}
-        aria-label={difficulties[i] + (rules.format === 'chase' ? ' ' + level + ' WPM' : '')}
+        aria-label={difficulties[i] +
+          (rules.format === 'chase' ? ' ' + level + ' ' + paceUnit(pack.lang) : '')}
       >
         {#if rules.format === 'chase'}<b>{level}</b>{/if}<span>{difficulties[i]}</span>
       </button>
@@ -72,12 +82,14 @@
 <div class="baseline">
   <button class="textbtn" data-go="skill" onclick={() => go('skill')}>
     {@html icon('level')}{rules.format === 'chase' ? '调速' : '难度'}
-    <b>{rules.format === 'chase' ? pace + ' WPM' : difficulties[skill]}</b>{@html icon('swap')}
+    <b>
+      {rules.format === 'chase' ? pace + ' ' + paceUnit(pack.lang) : difficulties[skill]}
+    </b>{@html icon('swap')}
   </button>
   <button
     class="textbtn"
     data-go="packs"
-    title={pack.title + ' · ' + ruleSummary(rules)}
+    title={pack.title + ' · ' + ruleSummary(rules, pack.lang)}
     onclick={() => go('packs')}
   >
     {@html icon('folder')}题库工坊 <b>{pack.title}</b>{@html icon('next')}

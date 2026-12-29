@@ -6,7 +6,7 @@ import { ocean } from './water.ts'
 import { framing, watchFrame } from './optics.ts'
 import { typewriter } from './typewriter.ts'
 import { instruments } from './instruments.ts'
-import { wpm, type Snapshot, type Player } from '../core/match.ts'
+import { speed, type Snapshot, type Player } from '../core/match.ts'
 import shaftUrl from '../../assets/shaft.webp'
 import stationUrl from '../../assets/station.webp'
 
@@ -252,9 +252,9 @@ export function openView(preference = 1, onSurface?: () => void) {
       rack.column(x)
       if (advance && !still) rack.ring(time)
     },
-    standby(speed: number, seats = 8) {
+    standby(speed: number, seats = 8, hanzi = false) {
       fleet.idleSeats = seats
-      rack.signal(speed, 0, seats, true)
+      rack.signal(speed, 0, seats, true, hanzi)
       invalidate()
     },
     vent(surfacing = false) {
@@ -264,11 +264,19 @@ export function openView(preference = 1, onSurface?: () => void) {
     sync(s: Snapshot, me: Player, freeze: boolean, alive?: Player[], rival?: string) {
       const out = me.status === 'out'
       const danger =
-        s.phase === 'live' && (alive?.[0]?.index ?? 0) > 10 ? alive?.slice(s.cutoff) : undefined
+        s.phase === 'live' && (alive?.[0]?.index ?? 0) > (s.lang === 'zh' ? 2 : 10)
+          ? alive?.slice(s.cutoff)
+          : undefined
       const changed = fleet.sync(s.racers, me.id, time, danger, s.phase === 'live' ? rival : undefined)
       if (!alive) rack.column(0)
       const count = alive?.length ?? s.racers.filter((p) => p.status !== 'out').length
-      rack.signal(wpm(me, s), out ? 3 : Math.floor((3 * me.errors) / s.rules.maxErrors), count, !out)
+      rack.signal(
+        speed(me, s),
+        out ? 3 : Math.floor((3 * me.errors) / s.rules.maxErrors),
+        count,
+        !out,
+        s.lang === 'zh',
+      )
       if (paused !== freeze || (still && changed)) invalidate()
       paused = freeze
       const outcome = out ? 'cut' : s.winner === me.id ? 'rise' : 'live'

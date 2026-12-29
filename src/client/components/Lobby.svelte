@@ -3,6 +3,7 @@
   import { icon } from '../icons.ts'
   import type { Lobby } from '../../core/protocol.ts'
   import { ruleSummary } from '../../core/rules.ts'
+  import { paceUnit } from '../../core/language.ts'
   import type { Actions } from '../ui.ts'
   let { room, self, go }: { room: Lobby; self: string; go: Actions['go'] } = $props()
   const seats = $derived([...room.people, ...Array<undefined>(8 - room.people.length).fill(undefined)])
@@ -19,10 +20,10 @@
     </button>
   </div>
   <div class="lobbyInfo">
-    <span>{room.people.length} / 8 名真人</span>·<strong title={room.title}>{room.title}</strong>·<span
-      title={ruleSummary(room.rules)}
-    >
-      {ruleSummary(room.rules)}
+    <span>{room.people.length} / 8 名真人</span>·<strong title={room.title}>
+      {room.lang === 'zh' ? '中文 · ' : ''}{room.title}
+    </strong>·<span title={ruleSummary(room.rules, room.lang)}>
+      {ruleSummary(room.rules, room.lang)}
     </span>
   </div>
   <div class="seats">
@@ -52,7 +53,7 @@
           : room.fill
             ? '补 AI · ' +
               (room.rules.format === 'chase'
-                ? (room.pace ?? levels[room.skill]) + ' WPM'
+                ? (room.pace ?? levels[room.skill]) + ' ' + paceUnit(room.lang)
                 : difficulties[room.skill])
             : '所有人已就绪'}
     </div>

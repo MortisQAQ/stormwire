@@ -3,7 +3,8 @@
   import { mods } from '../catalog.ts'
   import { icon } from '../icons.ts'
   import { difficulties, levels, minPace, maxPace, type Difficulty } from '../../core/bots.ts'
-  import { recoverAfter } from '../../core/chase.ts'
+  import { recovery } from '../../core/chase.ts'
+  import { paceUnit } from '../../core/language.ts'
   import type { Pack } from '../../core/pack.ts'
   import { rulesFor, ruleSummary } from '../../core/rules.ts'
   import { dialogs, invitedCode, type Actions, type Panel } from '../ui.ts'
@@ -48,6 +49,13 @@
     '建议 125 WPM 以上，挑战高速冲刺。',
   ]
   const rules = $derived(rulesFor(pack.rules))
+  const zh = $derived(pack.lang === 'zh')
+  const unit = $derived(paceUnit(pack.lang))
+  const instruction = $derived(
+    zh
+      ? '切换到中文输入法，按原文选词上屏，标点免打。选错词时保留打对的部分，从第一个错字补打。'
+      : '输入英文字母和空格，不分大小写。',
+  )
   const selectedSkill = $derived(
     rules.format === 'chase' ? levels.findIndex((v) => v === settings.pace) : settings.skill,
   )
@@ -202,7 +210,7 @@
     {:else if panel === 'skill'}
       {#if rules.format === 'chase'}
         <div class="pace-setting">
-          <label for="pace-range">自定配速 · <strong>{settings.pace} WPM</strong></label>
+          <label for="pace-range">自定配速 · <strong>{settings.pace} {unit}</strong></label>
           <input
             id="pace-range"
             type="range"
@@ -224,8 +232,8 @@
         >
           <div>
             {d}{#if rules.format === 'chase'}
-              · {levels[i]} WPM{/if}
-            <p>{details[i]}</p>
+              · {levels[i]} {unit}{/if}
+            <p>{details[i].replace('WPM', unit)}</p>
           </div>
           {@html icon(selectedSkill === i ? 'tick' : 'next')}
         </button>
@@ -233,17 +241,17 @@
       <p class="sub">
         只影响电脑对手。{rules.format === 'chase'
           ? '数字为最快组的参考配速，实际速度有起伏。'
-          : '所有潜水舱抄发同一段英文。'}
+          : '所有潜水舱抄发同一段电文。'}
       </p>
     {:else if panel === 'help'}
-      <p><strong>{pack.title}</strong> · {ruleSummary(rules)}</p>
+      <p><strong>{pack.title}</strong> · {ruleSummary(rules, pack.lang)}</p>
       {#if rules.format === 'chase'}
         <h3>01　上浮规程</h3>
         <p>
           风暴割断了海底电缆。八舱共用一组应急电池，只有第一份完整回电能启动上浮泵。自动发报机进水了，照着纸上的遇险电文逐字重发。
         </p>
         <p>
-          输入英文字母和空格，不分大小写。跟着光标打，输错直接补打。单人赛有 7 个 AI 对手，好友房支持 2–8
+          {instruction}趣味电文里有故意写错的字词，也要照原文打。单人赛有 7 个 AI 对手，好友房支持 2–8
           人。
         </p>
         <h3>02　领先者触发关闸</h3>
@@ -254,7 +262,9 @@
         </p>
         <p>
           {#if settings.night}
-            红色菱形是你，小三角标记对手的光标。落到淘汰区时，三角改为标记最后一名安全选手。红色下划线表示空格。点纸面左上角的名次可看各舱差距。
+            红色菱形是你，小三角标记对手的光标。落到淘汰区时，三角改为标记最后一名安全选手。{zh
+              ? ''
+              : '红色下划线表示空格。'}点纸面左上角的名次可看各舱差距。
           {:else}
             绿色菱形是你，红色三角标记对手的光标。落到淘汰区时，三角改为标记最后一名安全选手。底部 +5
             代表对方比你快 5 字。
@@ -262,11 +272,15 @@
         </p>
         <h3>03　错键与过载</h3>
         <p>
-          每次失误扣一格信号，连对 {recoverAfter} 字恢复一格。耗尽 {rules.maxErrors} 格时{rules.onError ===
+          每次失误扣一格信号，连对 {recovery(pack.lang)} 字恢复一格。耗尽 {rules.maxErrors} 格时{rules.onError ===
           'word'
-            ? '退到词首，最多回退 6 字'
+            ? zh
+              ? '最多回退 2 字'
+              : '退到词首，最多回退 6 字'
             : rules.onError === 'line'
-              ? '最多回退 12 字'
+              ? zh
+                ? '最多回退 4 字'
+                : '最多回退 12 字'
               : '只需补打'}，随后信号充满。错键不会直接淘汰你。
         </p>
       {:else}
@@ -278,8 +292,8 @@
         </p>
         <h3>02　跟着光标输入</h3>
         <p>
-          倒计时后输入英文字母和空格，不分大小写。错键扣一格信号，<strong>
-            {correctionText[rules.onError]}
+          {instruction}错键扣一格信号，<strong>
+            {zh && rules.onError === 'word' ? '回退至多两个字' : correctionText[rules.onError]}
           </strong>，不用退格。每轮错 {rules.maxErrors} 次出局，晋级后信号恢复。
         </p>
         <h3>03　争取上浮</h3>
@@ -287,7 +301,11 @@
           进度条上的小刻度标出你要超过的对手。名额满即结算。超时依次比较进度、失误数和到达时间，零进度淘汰。决胜轮率先完成，或成为仅剩的舱位，即获胜。
         </p>
       {/if}
-      <p class="sub">WPM 按每 5 个正确字符为一词计算。单人局按 Esc 暂停，联机时比赛持续进行。</p>
+      <p class="sub">
+        {zh
+          ? '速度按每分钟打对的汉字数计算。拼音和选词不计分。'
+          : 'WPM 按每 5 个正确字符为一词计算。'}单人局按 Esc 暂停，联机时比赛持续进行。
+      </p>
       <button class="btn primary stretch" data-go="close" onclick={close}>明白了</button>
     {:else if panel === 'packs' || panel === 'editor' || panel === 'remove'}
       <Workshop {lib} {pack} {panel} {actions} />

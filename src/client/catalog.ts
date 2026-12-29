@@ -5,7 +5,15 @@ import type { ClientMod } from '../mods/api.ts'
 // remote registry, dynamic downloads, or JS execution path from an imported pack.
 const packs = import.meta.glob('../packs/**/*.json', { eager: true, import: 'default' })
 const priority = (pack: Pack) =>
-  pack.id === 'sounding' ? 3 : pack.id === 'ballast' ? 2 : pack.rules?.format === 'chase' ? 1 : 0
+  pack.id === 'odd'
+    ? 4
+    : pack.id === 'sounding'
+      ? 3
+      : pack.id === 'ballast'
+        ? 2
+        : pack.rules?.format === 'chase'
+          ? 1
+          : 0
 export const builtins = Object.values(packs)
   .map(parsePack)
   .sort((a, b) => priority(b) - priority(a))

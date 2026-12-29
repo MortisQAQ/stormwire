@@ -55,6 +55,7 @@ const standalone = html.replace(
 )
 await writeFile(output + '/index.html', standalone)
 await copyFile('examples/riptide.json', output + '/chase-example.json')
+await copyFile('examples/paper-shop.json', output + '/zh-example.json')
 if (pages) {
   await writeFile(output + '/.nojekyll', '')
   await copyFile('examples/cold-front.json', output + '/pack-example.json')
