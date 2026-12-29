@@ -99,8 +99,10 @@ export function wpm(p: Player, s: Snapshot) {
     p.elapsed + (p.status === 'typing' && s.phase === 'live' ? Math.max(0, s.now - s.start) : 0)
   return time > 0 ? Math.round((p.total * 12000) / Math.max(750, time)) : 0
 }
-export function accuracy(p: Player) {
-  return p.total + p.misses ? Math.round((100 * p.total) / (p.total + p.misses)) : 100
+export function accuracy(p: Pick<Player, 'total' | 'misses'>) {
+  if (!p.misses) return 100
+  // Preserve a perfect score for a clean transmission, even on very long courses.
+  return Math.min(99.9, Math.round((1000 * p.total) / (p.total + p.misses)) / 10)
 }
 
 /** Pure match engine. Monotonic time comes from the host, never from a network peer.

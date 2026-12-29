@@ -11,6 +11,18 @@ const moorings = [
   [0.826, 0.588, 1.04],
 ] as const
 const order = [0, 6, 2, 4, 1, 5, 3]
+// The view from the night desk is oblique. Leave room for the lamp and
+// thread the distant winches above the sheet. Depth is relative to the
+// nearest bell. Keep the same logical seats and stereo order in both sets.
+const nightMoorings = [
+  [0.206, 0.302, 0.36],
+  [0.254, 0.413, 0.166],
+  [0.329, 0.269, 0.238],
+  [0.467, 0.42, 0.214],
+  [0.577, 0.326, 0.168],
+  [0.747, 0.523, 0.38],
+  [0.862, 0.557, 1.0],
+] as const
 export function berth(index: number, self: number) {
   return index === self ? -1 : order[index < self ? index : index - 1]
 }
@@ -91,22 +103,24 @@ export class Moorings {
   }
 
   /** Pose in viewport pixels. Time is on the presentation clock, never the simulation. */
-  frame(t: number, width: number, height: number, still: boolean) {
+  frame(t: number, width: number, height: number, still: boolean, night = false) {
     const dt = clamp(t - this.lastTime)
     this.lastTime = t
-    const narrow = width / height < 3
+    const narrow = !night && width / height < 3
     const count = this.roster.length || this.idleSeats
     const self = Math.max(0, this.me)
     const mine = this.roster[self]
     const focus = mine?.index ?? 0
-    const spread = narrow ? 1.19 : width < 1040 ? 0.95 : 1
-    const unit = Math.min(width * (narrow ? 0.108 : 0.082), height * (width < 1020 ? 0.354 : 0.386))
+    const spread = night ? 1 : narrow ? 1.19 : width < 1040 ? 0.95 : 1
+    const unit = night
+      ? height * 0.32
+      : Math.min(width * (narrow ? 0.108 : 0.082), height * (width < 1020 ? 0.354 : 0.386))
     this.poses.length = 0
     for (let i = 0; i < count; i++) {
       if (i === self) continue
       const slot = berth(i, self)
       const p = this.roster[i]
-      const [cx, cy, depth] = moorings[slot]
+      const [cx, cy, depth] = (night ? nightMoorings : moorings)[slot]
       const phase = slot * 7.327 + 3.1
       const time = still ? 0 : t
       const age = t - (this.changes.get(p?.id) ?? Infinity)

@@ -32,7 +32,7 @@ function lightShafts(c: Context, w: number, h: number, t: number) {
   c.restore()
 }
 
-function tether(c: Context, p: Pose, t: number, h: number) {
+function tether(c: Context, p: Pose, t: number, h: number, night: boolean) {
   const { x, y, depth, size: s, dropped: age } = p
   const pull = clamp(age * 2.6)
   if (pull === 1) return
@@ -40,17 +40,32 @@ function tether(c: Context, p: Pose, t: number, h: number) {
   const endY = y - 0.64 * s - h * pull ** 1.4
   const top = x + s * Math.sin(p.slot * 11.2) * 0.13
   c.save()
-  c.globalAlpha = 0.72 + depth * 0.28
+  c.globalAlpha = Math.min(1, 0.72 + depth * 0.28)
   c.lineCap = 'round'
+  if (night && s > 28) {
+    // Bridle from the hauling line to the two lugs on the bell.
+    const apex = endY - s * 0.25
+    c.strokeStyle = '#030e10'
+    c.lineWidth = Math.max(1, s * 0.028)
+    c.beginPath()
+    c.moveTo(endX - s * 0.195, endY + s * 0.084)
+    c.lineTo(endX, apex)
+    c.lineTo(endX + s * 0.195, endY + s * 0.084)
+    c.stroke()
+    c.fillStyle = '#132023'
+    c.beginPath()
+    c.arc(endX, apex, s * 0.045, 0, 2 * Math.PI)
+    c.fill()
+  }
   for (const offset of [-0.014, 0.014]) {
     c.beginPath()
     c.moveTo(top + s * offset, -3)
     c.lineTo(endX + s * offset, endY)
-    c.lineWidth = Math.max(1, s * 0.025)
-    c.strokeStyle = '#06131a'
+    c.lineWidth = Math.max(1, s * (night ? 0.042 : 0.025))
+    c.strokeStyle = night ? '#020b0d' : '#06131a'
     c.stroke()
     c.lineWidth = Math.max(0.32, s * 0.005)
-    c.strokeStyle = '#657b79'
+    c.strokeStyle = night ? '#273536' : '#657b79'
     c.stroke()
   }
   // A loose conductor hangs beside the main cable. It follows the winch a little later.
@@ -140,6 +155,7 @@ export function ocean(behind: Context, front: Context, ready: () => void) {
       software: boolean,
       still: boolean,
       rise: number,
+      night = false,
     ) {
       if (rise >= clearAt && dawn.naturalWidth) {
         surface(front, dawn, w, h, rise)
@@ -150,7 +166,7 @@ export function ocean(behind: Context, front: Context, ready: () => void) {
       front.clearRect(0, 0, w, h)
       lightShafts(behind, w, h, t)
       for (const p of poses) {
-        tether(behind, p, t, h)
+        tether(behind, p, t, h, night)
         if (!p.visible) continue
         const { size: s, x, y, dropped: age } = p
         if (software && atlas.naturalWidth) {

@@ -1,15 +1,112 @@
 import { dawnFrame } from '../src/art/ascent.ts'
 import { createBrine } from '../src/art/brine.ts'
 import { windowGlass } from '../src/art/glass.ts'
+import { typewriter } from '../src/art/typewriter.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { framing, carriageX } from '../src/art/optics.ts'
+import { framing, carriageX, watchFrame } from '../src/art/optics.ts'
 import { Moorings, panFor, berth, type Operator } from '../src/art/line.ts'
 import { parsePackFile } from '../src/core/pack.ts'
-import { passageLengths } from '../src/client/course.ts'
+import { passageLengths, wrapRows } from '../src/client/course.ts'
 import plan from '../src/art/plan.json'
 import standard from '../src/packs/sounding.json'
 import deep from '../src/packs/ballast.json'
+import knocks from '../src/packs/knocks.json'
+
+test('a slow frame still shows the letter striking the ribbon once, then clears', () => {
+  const bars: number[] = []
+  const ctx = new Proxy({} as CanvasRenderingContext2D, {
+    get:
+      (_, op) =>
+      (...args: number[]) => {
+        if (op === 'fillRect' && args[0] === -3 && args[2] === 6) bars.push(args[3])
+        if (op === 'createLinearGradient') return { addColorStop() {} }
+      },
+  })
+  const machine = typewriter(ctx, { naturalWidth: 1672 } as HTMLImageElement)
+  const frame = (time: number) => {
+    bars.length = 0
+    machine.draw(time)
+    return [...bars]
+  }
+  machine.press('w', false, 0)
+  const atRibbon = frame(0.04)
+  assert.equal(atRibbon.length, 1)
+  assert.ok(atRibbon[0] > 100)
+  assert.ok(frame(0.08)[0] < atRibbon[0])
+  assert.deepEqual(frame(0.13), [])
+  machine.press('w', false, 1)
+  assert.deepEqual(frame(1.115), atRibbon)
+  assert.deepEqual(frame(1.13), [])
+  machine.press(' ', false, 2)
+  assert.deepEqual(frame(2.04), [])
+})
+
+test('the typewriter never crops the ink, even on a tall or ultrawide display', () => {
+  for (const [w, h] of [
+    [320, 568],
+    [390, 844],
+    [640, 320],
+    [820, 1180],
+    [1024, 768],
+    [1440, 810],
+    [1920, 1080],
+    [3440, 1440],
+    [5120, 1440],
+  ]) {
+    const { desk, paper, glass, zoom } = watchFrame(w, h)
+    assert.ok(paper.x > 0 && paper.x + paper.width < w && paper.y > 48 && paper.y + paper.height < h)
+    assert.ok(paper.width * 0.0577 > 16, 'body type on ' + w + ' × ' + h)
+    assert.ok(Math.abs(paper.x - desk.x - 559 * zoom) < 0.01)
+    assert.ok(Math.abs(paper.y - desk.y - 258 * zoom) < 0.01)
+    assert.ok(Math.abs(glass.y - desk.y) < 0.01)
+    assert.ok(Math.abs(glass.width - 1280 * zoom) < 0.01)
+    if (w / h > 1.7 && w / h < 1.8) {
+      assert.ok((624 * zoom) / w > 0.41 && (624 * zoom) / w < 0.43)
+      assert.ok(desk.y + 815 * zoom < h)
+    }
+  }
+})
+
+test('short, standard and long dispatches keep exact punctuation-free input at each paper wrap', () => {
+  assert.deepEqual(passageLengths(parsePackFile(JSON.stringify(knocks))), { average: 239, range: '239' })
+  for (const course of [knocks, standard, deep]) {
+    for (const text of course.lines) {
+      const rows = wrapRows(text, 28)
+      assert.equal(rows.map((r) => r.text).join(''), text)
+      for (const row of rows) {
+        assert.equal(text.slice(row.start, row.start + row.text.length), row.text)
+        assert.ok(row.text.length <= 28)
+      }
+    }
+  }
+})
+
+test('the seven night winches are stable, clear of the paper, and release individually', () => {
+  const fleet = new Moorings()
+  const players = Array.from({ length: 8 }, (_, i): Operator => ({
+    id: String(i),
+    status: 'typing',
+    index: 0,
+    total: 0,
+  }))
+  fleet.sync(players, '0', 0, [], '1')
+  const poses = fleet.frame(1, 1280, 393, false, true)
+  assert.equal(poses.length, 7)
+  assert.equal(poses.filter((p) => p.rival).length, 1)
+  for (const p of poses) {
+    if (p.x > 280 && p.x < 925) assert.ok(p.y + p.size * 0.75 < 238)
+    assert.ok(p.x - p.size / 2 > 0 && p.x + p.size / 2 < 1280)
+  }
+  const anchors = poses.map((p) => p.slot)
+  fleet.release('1', 2)
+  const later = fleet.frame(4, 1280, 393, false, true)
+  assert.equal(later.filter((p) => p.visible).length, 6)
+  assert.deepEqual(
+    later.map((p) => p.slot),
+    anchors,
+  )
+})
 
 test('the flooded shaft dispatches use the standard chase and stay inside the workshop envelope', () => {
   for (const [raw, avg, range] of [

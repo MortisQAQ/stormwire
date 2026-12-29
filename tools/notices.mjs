@@ -7,6 +7,7 @@ export async function notices(ids) {
   const packages = new Set([
     '@fontsource/barlow-condensed',
     '@fontsource/ibm-plex-mono',
+    '@fontsource/special-elite',
     'svelte',
     'three',
     'ws',

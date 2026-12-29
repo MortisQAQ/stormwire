@@ -16,6 +16,7 @@ export class Library {
     music: 36,
     reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
     quality: 1,
+    night: true,
     call: 'OP' + Math.floor(100 + Math.random() * 900),
   }
   constructor(builtin: Pack[], mods: ClientMod[]) {
@@ -57,7 +58,8 @@ export class Library {
       for (const { id } of mods) if (typeof data.mods?.[id] === 'boolean') s.mods[id] = data.mods[id]
       if (isDifficulty(data.skill)) s.skill = data.skill
       s.pace = isPace(data.pace) ? data.pace : levels[s.skill]
-      for (const v of ['muted', 'reduced'] as const) if (typeof data[v] === 'boolean') s[v] = data[v]
+      for (const v of ['muted', 'reduced', 'night'] as const)
+        if (typeof data[v] === 'boolean') s[v] = data[v]
       for (const v of ['volume', 'weather', 'music'] as const)
         if (Number.isFinite(data[v])) s[v] = Math.min(100, Math.max(0, data[v]))
       if ([1, 0.65, 2].includes(data.quality)) s.quality = data.quality

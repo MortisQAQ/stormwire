@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "knocks",
+  "title": "敲门声",
+  "lang": "en",
+  "rules": { "format": "chase", "onError": "word", "maxErrors": 3 },
+  "lines": [
+    "we heard them knock three times below then the line went quiet i put my ear to the steel and knocked twice for my brother we used to do that through the wall when we were small for a long time i heard only the sea then two knocks came back"
+  ]
+}

@@ -4,6 +4,9 @@
 
 | 文件 | 来源与用途 |
 | --- | --- |
+| `descent-source.png` 与 `descent.webp` | GPT Image 为本项目绘制的沉井外景和标题。竖屏用同一张图的舱体和标题区域分别排版 |
+| `watch-source.png` 与 `watch.webp` | GPT Image 为本项目绘制的夜班打字机与舷窗空景。键帽行程、击锤、电文和悬吊舱由游戏驱动 |
+| Special Elite Latin 400 | 通过 `@fontsource/special-elite` 打包的打字机字形，采用 Apache-2.0 许可，随发行版嵌入声明 |
 | `shaft-source.png` 与 `shaft.webp` | ImageGen 创作的水下沉井母图和游戏用压缩版本。环境中的灯、泡沫和吊舱分层绘制 |
 | `dawn-source.png` 与 `dawn.webp` | ImageGen 创作的海面救援船母图和游戏用压缩版本。窗内水线、飞溅和船灯由代码补充 |
 | `keepsake.png` | ImageGen 绘制的黑白灯塔旧照。用于 Blender 内弯曲的相纸，游戏只加载包含它的机台渲染图 |

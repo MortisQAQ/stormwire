@@ -8,6 +8,7 @@
     p,
     online,
     surfaced,
+    night,
     host,
     mode,
     go,
@@ -16,11 +17,13 @@
     p: Player
     online: boolean
     surfaced: boolean
+    night: boolean
     host: boolean
     mode: ReturnType<typeof screenFor>
     go: Actions['go']
   } = $props()
   const win = $derived(s.winner === p.id)
+  let scores = $state(false)
   const still = $derived(s.phase !== 'over')
   const margin = $derived.by(() => {
     if (!s.gates) return ''
@@ -138,9 +141,26 @@
         <button class="textbtn" data-go="exit" onclick={() => go('exit')}>
           {@html icon('home')}返回首页
         </button>
+        {#if night}
+          <button
+            class="textbtn"
+            data-go="scores"
+            aria-expanded={scores}
+            aria-controls="ranking"
+            onclick={() => (scores = !scores)}
+          >
+            战况
+          </button>
+        {/if}
       </div>
     </div>
-    <div class={['standings', { course: !!s.gates }]}>
+    <div
+      id="ranking"
+      class={[
+        'standings',
+        { course: !!s.gates, 'visually-hidden': night && !scores, 'radio-log': night && scores },
+      ]}
+    >
       <div class="boardtitle">
         {still ? (online ? '实时战况' : '出局时战况') : s.winner ? '本局排名' : '全员断讯'}<small>
           {s.gates ? 'STAGE' : 'ROUND'}

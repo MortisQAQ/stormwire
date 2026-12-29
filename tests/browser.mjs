@@ -30,7 +30,7 @@ const launch = () =>
 const errors = []
 const connections = []
 let browser
-async function tab(url = game, viewport = { width: 1280, height: 720 }, prepare) {
+async function tab(url = game, viewport = { width: 1280, height: 720 }, prepare, station = false) {
   const page = await browser.newPage({ viewport })
   page.setDefaultTimeout(website ? 45000 : 18000)
   page.on('pageerror', (error) => {
@@ -45,6 +45,13 @@ async function tab(url = game, viewport = { width: 1280, height: 720 }, prepare)
       errors.push('Unexpected network request from single-player game')
   })
   page.on('websocket', (socket) => connections.push(socket.url()))
+  // Preserve the full optical and control suite for the selectable 0.3
+  // cabinet. New games, multiplayer and the real-time run use the night desk.
+  if (station)
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('stormwire:v1'))
+        localStorage.setItem('stormwire:v1', JSON.stringify({ night: false }))
+    })
   if (prepare) await page.addInitScript(prepare)
   await page.goto(url)
   await page.waitForSelector('h1')
@@ -65,6 +72,14 @@ const count = async (p) => Number((await p.locator('#typed').innerText()).split(
 const wrong = (char) => (char === 'z' ? 'q' : 'z')
 const escape = (p) => p.keyboard.press('Escape')
 const pressEnter = (p) => p.keyboard.press('Enter')
+async function resizeView(page, width, height) {
+  await page.setViewportSize({ width, height })
+  // Resizing GPU buffers can take longer than a fixed timeout. Measure
+  // after the browser has delivered resize and composited the new layout.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  )
+}
 const checkPhrase = async (p) => {
   const dimensions = await p.locator('#phrase').evaluate((el) => ({
     displayed: el.textContent,
@@ -122,9 +137,189 @@ function monitorInput() {
   )
 }
 
+async function night() {
+  const p = await tab(game, { width: 1600, height: 900 }, monitorInput)
+  const measure = async (watch = false) =>
+    p.evaluate((watch) => {
+      const rect = (sel) => document.querySelector(sel).getBoundingClientRect()
+      const inside = (a, b) =>
+        a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1
+      const view = { left: 0, top: 0, right: innerWidth, bottom: innerHeight }
+      const controls = [...document.querySelectorAll('header button,#monitor button')]
+      const problems = controls
+        .filter((el) => !inside(el.getBoundingClientRect(), view))
+        .map((el) => el.dataset.go)
+      if (!watch) {
+        const image = document.querySelector('.descent img')
+        if (image.naturalWidth !== 1672) problems.push('title')
+        const title = rect('.descent img')
+        const logo = rect('.descent h1')
+        if (rect('.send').top < (logo.width > 1 ? logo.bottom : title.top + title.height * 0.47))
+          problems.push('menu over title')
+        return problems
+      }
+      const paper = rect('#monitor'),
+        desk = rect('#desk')
+      if (!inside(paper, view)) problems.push('offscreen')
+      if (
+        Math.abs(((paper.left - desk.left) / desk.width) * 1672 - 559) > 0.2 ||
+        Math.abs(((paper.top - desk.top) / desk.height) * 941 - 258) > 0.2
+      )
+        problems.push('registration')
+      if (document.querySelector('#desk').naturalWidth !== 1672) problems.push('desk')
+      if (document.querySelectorAll('.type-row').length !== 3) problems.push('rows')
+      for (const el of document.querySelectorAll(
+        '.type-row .char,.dispatch-line,.dispatch-foot,.dispatch #guide,#lamps',
+      )) {
+        if (!inside(el.getBoundingClientRect(), paper)) problems.push(el.className || el.id)
+      }
+      if (
+        rect('.char.current').height < 20 ||
+        getComputedStyle(document.querySelector('.char.current')).fontFamily.indexOf('Strike') < 0
+      )
+        problems.push('legibility')
+      return [...new Set(problems)]
+    }, watch)
+  const frame = () =>
+    p.evaluate(() =>
+      ['#monitor', '#desk', '#ocean', '#typebars'].map((id) =>
+        document.querySelector(id).getBoundingClientRect().toJSON(),
+      ),
+    )
+  const sizes = [
+    [320, 568],
+    [390, 844],
+    [640, 360],
+    [768, 1024],
+    [1024, 576],
+    [1280, 720],
+    [1920, 780],
+    [1600, 900],
+  ]
+  await p.waitForSelector('body[data-scene="descent"] .night-menu')
+  await shot(p, 'descent')
+  for (const [width, height] of sizes) {
+    await resizeView(p, width, height)
+    assert.deepEqual(await measure(), [], width + ' × ' + height + ' menu')
+  }
+  await p.locator('[data-go=length][data-id=knocks]').click()
+  await action(p, 'faster')
+  assert.match(await p.locator('[data-go=skill]').innerText(), /72 WPM/)
+  await action(p, 'slower')
+  await action(p, 'slower')
+  assert.match(await p.locator('[data-go=skill]').innerText(), /20 WPM/)
+  await p.reload()
+  await p.waitForSelector('[data-id=knocks][aria-pressed=true]')
+  await pressEnter(p)
+  await p.waitForSelector('body[data-scene="watch"] .dispatch.ready')
+  await p.waitForSelector('#ocean[data-bells="7"]')
+  await p.keyboard.type('zz')
+  assert.equal(await count(p), 0)
+  const line = await live(p)
+  assert.equal(line.length, 239)
+  await p.evaluate(() => document.fonts.ready)
+  const initial = await frame()
+  for (const [x, y] of [
+    [0, 0],
+    [1570, 830],
+    [470, 145],
+  ])
+    await p.mouse.move(x, y)
+  assert.deepEqual(await frame(), initial, 'pointer moved the desk')
+  const movement = await p.evaluate(() => {
+    const canvas = document.querySelector('#typebars')
+    // Accumulate the visible poses on the GPU. Reading pixels in each frame
+    // forces a synchronous flush that can outlast the entire 125 ms stroke.
+    const trace = document.createElement('canvas')
+    trace.width = canvas.width
+    trace.height = canvas.height
+    const path = trace.getContext('2d')
+    const ink = (c, x, y, w, h) => c.getImageData(x, y, w, h).data.some((v, i) => i % 4 === 3 && v > 30)
+    return new Promise((resolve) => {
+      const start = performance.now()
+      dispatchEvent(new KeyboardEvent('keydown', { key: 'w' }))
+      function sample(now) {
+        path.drawImage(canvas, 0, 0)
+        if (now - start < 280) requestAnimationFrame(sample)
+        else
+          resolve({
+            keys: ink(path, 136, 256, 75, 65),
+            arms: ink(path, 410, 25, 160, 137),
+            cleared: !ink(canvas.getContext('2d'), 100, 0, 600, 500),
+          })
+      }
+      requestAnimationFrame(sample)
+    })
+  })
+  assert.deepEqual(movement, { keys: true, arms: true, cleared: true })
+  assert.equal(await count(p), 1)
+  await p.keyboard.type(line.slice(1, 2))
+  assert.equal(await p.locator('.current.gap').count(), 1)
+  await p.keyboard.type(wrong(line[2]))
+  assert.equal(await count(p), 2)
+  assert.equal(await p.locator('#lamps .off').count(), 1)
+  await p.keyboard.type(line.slice(2, 44), { delay: 20 })
+  assert.equal(await count(p), 44)
+  assert.equal(await p.locator('#lamps .off').count(), 0)
+  await shot(p, 'night')
+  for (const [width, height] of sizes) {
+    await resizeView(p, width, height)
+    assert.deepEqual(await measure(true), [], width + ' × ' + height + ' dispatch')
+    assert.equal(await p.locator('.focus-row .current').textContent(), line[44])
+    if (width === 390) await shot(p, 'night-portrait')
+  }
+  await p.locator('#myrank').click()
+  assert.equal(await p.locator('.radio-seats>div').count(), 8)
+  await p.locator('#myrank').click()
+  await escape(p)
+  const frozen = await p.locator('#content').innerText()
+  await p.waitForTimeout(340)
+  assert.equal(await p.locator('#content').innerText(), frozen)
+  await escape(p)
+  await action(p, 'settings')
+  await p.selectOption('#scene', 'station')
+  await p.waitForSelector('.chase .current')
+  assert.equal(await count(p), 44)
+  await p.selectOption('#scene', 'night')
+  await p.waitForSelector('.dispatch .current')
+  await p.check('#reduced')
+  await escape(p)
+  assert.deepEqual(await frame(), initial)
+  const strokes = () => p.locator('#typebars').evaluate((c) => c.toDataURL())
+  const still = await strokes()
+  await p.keyboard.type(line.slice(44, 49))
+  assert.equal(await count(p), 49)
+  assert.equal(await strokes(), still, 'reduced motion moved the keybed')
+  await p.keyboard.type(line.slice(49), { delay: 14 })
+  await p.waitForSelector('#vista[data-surface]')
+  await p.waitForSelector('.result')
+  await shot(p, 'night-surface')
+  assert.match(await p.locator('.endcopy .metrics').innerText(), /99\.6%/)
+  assert.match(await p.locator('.endcopy h2').innerText(), /救援船/)
+  await action(p, 'scores')
+  assert.equal(await p.locator('#ranking .row').count(), 8)
+  assert.match(await p.locator('#ranking .row.self').innerText(), /冠军/)
+  await action(p, 'exit')
+  await p.waitForSelector('.night-menu')
+  await action(p, 'packs')
+  await p.locator('[data-go=choose][data-id=north-coast]').click()
+  await pressEnter(p)
+  const short = await live(p)
+  assert.ok(short.length < 90)
+  await p.keyboard.type(short, { delay: 20 })
+  await p.waitForSelector('.pass')
+  await escape(p)
+  await p.locator('#modal [data-go=exit]').click()
+  await p.waitForSelector('body[data-scene="descent"]')
+  await p.close()
+  console.log(
+    'Night desk optics, typing action, faults, scene swap, accessibility, finish and workshop verified',
+  )
+}
+
 async function chase() {
   const initialCount = connections.length
-  const p = await tab(game, { width: 1440, height: 810 }, monitorInput)
+  const p = await tab(game, { width: 1440, height: 810 }, monitorInput, true)
   await action(p, 'skill')
   await p.fill('#pace-range', '111')
   await action(p, 'accept-pace')
@@ -295,7 +490,7 @@ async function paceLink() {
     if (localStorage.getItem('stormwire:v1')) return
     localStorage.setItem(
       'stormwire:v1',
-      JSON.stringify({ skill: 2, selected: 'north-coast', edition: 2, quality: 0.65 }),
+      JSON.stringify({ night: false, skill: 2, selected: 'north-coast', edition: 2, quality: 0.65 }),
     )
   })
   assert.match(await p.locator('.dial-label').innerText(), /112 WPM/)
@@ -374,6 +569,7 @@ async function workshopUpgrade() {
     localStorage.setItem(
       'stormwire:v1',
       JSON.stringify({
+        night: false,
         edition: 2,
         selected: local.id,
         custom: [local, { ...local, id: 'midwatch-local-1', title: '其他存稿' }],
@@ -398,7 +594,7 @@ async function workshopUpgrade() {
 
 async function offline() {
   const initialCount = connections.length
-  const page = await tab(game, { width: 1440, height: 810 }, monitorInput)
+  const page = await tab(game, { width: 1440, height: 810 }, monitorInput, true)
   await action(page, 'packs')
   await page.locator('[data-go=choose][data-id="north-coast"]').click()
   await page.locator('[data-go="solo"]').waitFor()
@@ -495,7 +691,7 @@ async function offline() {
 }
 
 async function workshop() {
-  const page = await tab()
+  const page = await tab(game, undefined, undefined, true)
   const defaultPack = await page.locator('[data-go=packs]').innerText()
   await action(page, 'settings')
   await page.locator('#music').fill('19')
@@ -603,6 +799,10 @@ async function friends() {
     assert.match(code, /^[A-Z0-9]{5}$/)
     assert.ok(await a.locator('[data-go="start"]').isDisabled())
     await action(a, 'invite')
+    const copyColor = await a
+      .locator('[data-go="invite"]')
+      .evaluate((el) => getComputedStyle(el).backgroundColor)
+    assert.equal(copyColor, 'rgba(0, 0, 0, 0)', 'invitation text should stay on the paper on hover')
     const invite = await a.evaluate(() => window.invitation)
     const expected = new URL(host.url)
     expected.search = ''
@@ -629,16 +829,46 @@ async function friends() {
     assert.equal(await b.locator('.seat:not(.empty)').count(), 2)
     assert.match(await b.locator('.seat:first-child').innerText(), /Alice/)
     await shot(a, 'room')
+    const paper = await a.locator('#monitor').boundingBox()
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [640, 360],
+      [1024, 576],
+    ]) {
+      await resizeView(a, width, height)
+      assert.ok(
+        await a.evaluate(() => {
+          const paper = document.querySelector('#monitor').getBoundingClientRect()
+          return [...document.querySelectorAll('.lobby button,.lobby .seat,.lobby .code')].every(
+            (el) => {
+              const r = el.getBoundingClientRect()
+              return (
+                r.x >= paper.left - 1 &&
+                r.right <= paper.right + 1 &&
+                r.top >= paper.top - 1 &&
+                r.bottom <= paper.bottom + 1
+              )
+            },
+          )
+        }),
+        'printed lobby fits at ' + width,
+      )
+      if (width === 320) await shot(a, 'room-small')
+    }
     await action(a, 'start')
     const [lineA, lineB] = await Promise.all([live(a), live(b)])
+    assert.deepEqual(await a.locator('#monitor').boundingBox(), paper, 'starting a room moved the paper')
     assert.equal(lineA, lineB)
     await b.keyboard.type(lineA.slice(0, 4))
-    await a.waitForFunction(
-      () => document.querySelector('.station:not(.self) .margin')?.textContent === '+4',
-    )
+    await a.waitForFunction(() => document.querySelector('.dispatch')?.dataset.gap === '-4')
+    await a.locator('#myrank').click()
+    assert.equal(await a.locator('.radio-seats .tracked b').innerText(), '+4')
+    await a.locator('#myrank').click()
     assert.ok(lineA.length >= 929 && lineA.length <= 995)
     await a.keyboard.type(lineA, { delay: 32 })
     await Promise.all([a.waitForSelector('.result'), b.waitForSelector('.result')])
+    await Promise.all([action(a, 'scores'), action(b, 'scores')])
     assert.match(await a.locator('.row.self').innerText(), /冠军/)
     assert.match(await b.locator('.row:not(.self)').innerText(), /Alice.*冠军/s)
     assert.match(await b.locator('.endcopy p').innerText(), /第 2 名/)
@@ -666,7 +896,7 @@ async function friends() {
 }
 
 async function layouts() {
-  const page = await tab(game, { width: 1080, height: 680 })
+  const page = await tab(game, { width: 1080, height: 680 }, undefined, true)
   const checkPanel = async () => {
     const outside = await page.evaluate(() => {
       const monitor = document.querySelector('#monitor').getBoundingClientRect()
@@ -791,13 +1021,12 @@ async function realtime() {
   for (let i = 0; i < text.length; i++) {
     await sleepUntilDue()
     const state = await p.evaluate(() => {
-      const active = document.querySelector('.chase')
+      const active = document.querySelector('.dispatch')
       if (!active) return
-      const raw = active.querySelector('.station.tracked .margin')?.textContent || ''
       return {
         pos: parseInt(active.querySelector('#typed').textContent),
         rank: Number(active.dataset.position),
-        delta: parseInt(raw.replace('−', '-')) || 0,
+        delta: -Number(active.dataset.gap),
       }
     })
     if (!state) break
@@ -902,7 +1131,7 @@ async function porthole() {
   link.searchParams.set('pack', 'ballast')
   link.searchParams.set('pace', '20')
   const p = await tab(link.href, { width: 1366, height: 768 }, () => {
-    localStorage.setItem('stormwire:v1', JSON.stringify({ quality: 0.65, muted: true }))
+    localStorage.setItem('stormwire:v1', JSON.stringify({ night: false, quality: 0.65, muted: true }))
     window.rings = 0
     const draw = CanvasRenderingContext2D.prototype.drawImage
     CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
@@ -984,7 +1213,10 @@ async function station() {
   link.searchParams.set('pack', 'ballast')
   link.searchParams.set('pace', '105')
   const page = await tab(link.href, { width: 1440, height: 810 }, () => {
-    localStorage.setItem('stormwire:v1', JSON.stringify({ quality: 0.65, reduced: false, muted: true }))
+    localStorage.setItem(
+      'stormwire:v1',
+      JSON.stringify({ night: false, quality: 0.65, reduced: false, muted: true }),
+    )
   })
   assert.match(await page.locator('.subtitle').innerText(), /963 字/)
   assert.match(await page.locator('h1').innerText(), /沉井八号/)
@@ -1026,7 +1258,7 @@ async function station() {
 
 async function gpu() {
   const page = await tab(game, { width: 840, height: 500 }, () => {
-    localStorage.setItem('stormwire:v1', JSON.stringify({ quality: 2, reduced: true }))
+    localStorage.setItem('stormwire:v1', JSON.stringify({ night: false, quality: 2, reduced: true }))
   })
   await page.waitForSelector('body.online-gpu')
   await page.waitForTimeout(450)
@@ -1081,6 +1313,7 @@ async function gpu() {
 }
 
 const cases = {
+  night,
   station,
   porthole,
   chase,

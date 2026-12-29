@@ -1,6 +1,6 @@
 {
   "name": "stormwire",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "An open-source typing battle royale set in a flooded submarine relay station",
   "private": true,
   "type": "module",
@@ -26,6 +26,7 @@
   "dependencies": {
     "@fontsource/barlow-condensed": "^6.0.1",
     "@fontsource/ibm-plex-mono": "^6.0.1",
+    "@fontsource/special-elite": "^6.0.0",
     "svelte": "^5.63.0",
     "three": "^0.188.0",
     "ws": "^8.23.4"

@@ -52,6 +52,8 @@
 
 沉井八号增加两套相同规则的电文。「沉井日志」为 630–662 字符，讲述电报站进水的经过。「上浮密电」为 929–995 字符，从不同值班员的角度拼出事故原因。两套各八篇。英文输入仍然只需要字母与空格。
 
+夜班增加一篇 239 字符的[敲门声](../src/packs/knocks.json)。以 100 WPM 抄完约需 29 秒，适合在开长局前试手感。短报沿用相同的连续淘汰规则。夜班纸面上用红色菱形表示自己，点名次打开各舱进度。前文提到的绿色菱形和决赛刻度尺保留在旧式电报机里。
+
 [试上浮密电 109 WPM](https://mortisqaq.github.io/stormwire/?pace=109&pack=ballast) · [试标准局 105 WPM](https://mortisqaq.github.io/stormwire/?pace=105) · [试长局 105 WPM](https://mortisqaq.github.io/stormwire/?pace=105&pack=midwatch) · [试长局 120 WPM](https://mortisqaq.github.io/stormwire/?pace=120&pack=midwatch)
 
 ## 怎样读懂一局

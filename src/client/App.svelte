@@ -2,6 +2,9 @@
   import { onMount } from 'svelte'
   import { openView } from '../art/view.ts'
   import Chase from './components/Chase.svelte'
+  import Descent from './components/Descent.svelte'
+  import Dispatch from './components/Dispatch.svelte'
+  import watchUrl from '../../assets/watch.webp'
   import { levels, isPace } from '../core/bots.ts'
   import { raceView } from './course.ts'
   import { keyboard } from './keyboard.ts'
@@ -55,6 +58,13 @@
   const mode = $derived(s && me ? screenFor(s, me, client.watching) : undefined)
   const race = $derived(s?.gates && me && mode === 'live' ? raceView(s, me) : undefined)
   const active = $derived(!!s && mode !== 'result')
+  const scene = $derived(!settings.night ? 'station' : !s && !client.room ? 'descent' : 'watch')
+  $effect(() => {
+    // Subscribe before onMount creates the renderer. Optional chaining on
+    // the renderer would skip the first reactive read of the scene.
+    const next = scene
+    view?.scene(next)
+  })
   const session = new PlaySession({
     update: (next) => {
       client = next
@@ -118,7 +128,7 @@
     panel = which
   }
   function screenCue(event: 'win' | 'lose' | 'pass' | 'miss') {
-    if (settings.reduced) return
+    if (settings.reduced || settings.night) return
     const good = event === 'win' || event === 'pass'
     const hue = event === 'win' ? '#ffb24f' : good ? '#61e7c8' : '#fc4c2e'
     const duration = event === 'miss' ? 330 : good ? 650 : 480
@@ -350,6 +360,7 @@
     view = openView(settings.quality, () => {
       surfaced = true
     })
+    view.scene(scene)
     view.motion(settings.reduced)
     view.standby(settings.pace)
     renderer = view.info().renderer
@@ -393,6 +404,17 @@
   }}
 />
 <div id="vista" aria-hidden="true">
+  <div
+    id="watch"
+    class={{
+      danger: race && (race.danger || race.threatened) && race.lead.index > 10,
+      fault: !!wrongKey,
+    }}
+  >
+    <img id="desk" src={watchUrl} alt="" />
+    <canvas id="typebars" width="1020" height="549"></canvas>
+    <i></i>
+  </div>
   <div id="ocean">
     <div id="shaft"></div>
     <canvas id="cables"></canvas>
@@ -411,7 +433,9 @@
   <section id="content">
     {#if s && me && mode}
       {#if mode === 'live'}
-        {#if race}
+        {#if settings.night}
+          <Dispatch {s} p={me} {race} {wrongKey} {modHint} {bulletin} advance={() => audio.carriage()} />
+        {:else if race}
           <Chase
             {s}
             p={me}
@@ -430,6 +454,7 @@
       {:else}
         <Standings
           {surfaced}
+          night={settings.night}
           {s}
           p={me}
           {mode}
@@ -440,6 +465,8 @@
       {/if}
     {:else if client.room}
       <Lobby room={client.room} self={client.self} {go} />
+    {:else if settings.night}
+      <Descent {pack} {settings} {actions} />
     {:else}
       <Home {pack} skill={settings.skill} pace={settings.pace} pick={actions.skill} {go} />
     {/if}

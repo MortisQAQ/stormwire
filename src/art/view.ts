@@ -3,13 +3,15 @@ import { createBells } from './bell.ts'
 import { Moorings } from './line.ts'
 import { clearAt } from './ascent.ts'
 import { ocean } from './water.ts'
-import { framing } from './optics.ts'
+import { framing, watchFrame } from './optics.ts'
+import { typewriter } from './typewriter.ts'
 import { instruments } from './instruments.ts'
 import { wpm, type Snapshot, type Player } from '../core/match.ts'
 import shaftUrl from '../../assets/shaft.webp'
 import stationUrl from '../../assets/station.webp'
 
 type Renderer = ReturnType<typeof createBells>
+type Scene = 'descent' | 'station' | 'watch'
 function accelerates() {
   const probe = document.createElement('canvas')
   const gl = probe.getContext('webgl2', { failIfMajorPerformanceCaveat: true })
@@ -53,6 +55,9 @@ export function openView(preference = 1, onSurface?: () => void) {
     dirty = true
   }
   const rack = instruments(meters, keys, invalidate)
+  const desk = node('watch')
+  const action = typewriter(canvas('typebars').getContext('2d')!, node('desk') as HTMLImageElement)
+  let scene: Scene = 'station'
   const fleet = new Moorings()
   const water = ocean(cables, bubbles, invalidate)
   const image = 'url("' + stationUrl + '")'
@@ -77,21 +82,42 @@ export function openView(preference = 1, onSurface?: () => void) {
     const w = window.innerWidth,
       h = window.innerHeight
     const f = framing(w, h)
-    width = f.width
-    height = f.height
-    document.body.classList.toggle('narrow', f.narrow)
+    const watch = watchFrame(w, h)
+    const night = scene !== 'station'
+    width = night ? watch.glass.width : f.width
+    height = night ? watch.glass.height : f.height
+    document.body.classList.toggle('narrow', f.narrow && !night)
     screen.style.top = f.center + 'px'
     screen.style.setProperty('--scale', String(f.scale))
-    const plate = 'translate(-50%,-50%) scale(' + f.front + ')'
-    for (const el of [panel, roller]) {
-      el.style.width = plan.width + 'px'
-      el.style.height = plan.height + 'px'
-      el.style.transform = plate
+    if (night) {
+      for (const [el, rect] of [
+        [desk, watch.desk],
+        [windowBox, watch.glass],
+      ] as const) {
+        el.style.left = rect.x + 'px'
+        el.style.top = rect.y + 'px'
+        el.style.width = rect.width + 'px'
+        el.style.height = rect.height + 'px'
+      }
+      if (scene === 'watch') {
+        screen.style.left = watch.paper.x + 'px'
+        screen.style.top = watch.paper.y + 'px'
+        screen.style.width = watch.paper.width + 'px'
+        screen.style.height = watch.paper.height + 'px'
+      }
+    } else {
+      const plate = 'translate(-50%,-50%) scale(' + f.front + ')'
+      for (const el of [panel, roller]) {
+        el.style.width = plan.width + 'px'
+        el.style.height = plan.height + 'px'
+        el.style.transform = plate
+      }
+      panel.style.top = f.origin + 'px'
+      roller.style.top = f.first + (181 - plan.screen.cy) * f.front + 'px'
+      vista.style.setProperty('--edge', String(Math.round(plan.width * 0.5 * f.front)) + 'px')
+      windowBox.style.top = f.top + 'px'
+      windowBox.style.left = ''
     }
-    panel.style.top = f.origin + 'px'
-    roller.style.top = f.first + (181 - plan.screen.cy) * f.front + 'px'
-    vista.style.setProperty('--edge', String(Math.round(plan.width * 0.5 * f.front)) + 'px')
-    windowBox.style.top = f.top + 'px'
     windowBox.style.width = width + 'px'
     windowBox.style.height = height + 'px'
     node('shaft').style.height = Math.max(height + 158 * f.front, width / 3) + 'px'
@@ -111,7 +137,7 @@ export function openView(preference = 1, onSurface?: () => void) {
       ctx.canvas.height = Math.ceil(ch * k)
       ctx.setTransform(k, 0, 0, k, x * k, y * k)
     }
-    if (enabled)
+    if (enabled && scene !== 'descent')
       rig?.resize(
         width,
         height,
@@ -143,7 +169,7 @@ export function openView(preference = 1, onSurface?: () => void) {
   document.fonts.ready.then(invalidate)
 
   function update(now: number) {
-    if (document.hidden) return
+    if (document.hidden || scene === 'descent') return
     const dt = updated ? Math.max(0, Math.min(0.12, (now - updated) / 1000)) : 0
     updated = now
     if (!paused) time += dt
@@ -151,11 +177,20 @@ export function openView(preference = 1, onSurface?: () => void) {
     const drawWater =
       dirty || (!still && now - drawn >= (setting < 1 ? 53 : enabled && !acceleration ? 71 : 31))
     if (drawWater) {
-      const poses = fleet.frame(time, width, height, still)
+      const poses = fleet.frame(time, width, height, still, scene !== 'station')
       if (enabled && !vista.hasAttribute('data-surface')) rig?.draw(poses)
       if (still && rising !== undefined) rising = Math.min(rising, time - clearAt - 0.01)
       const ascent = rising === undefined ? -1 : still ? clearAt : time - rising
-      const arrived = water.draw(still ? 4.2 : time, poses, width, height, !enabled, still, ascent)
+      const arrived = water.draw(
+        still ? 4.2 : time,
+        poses,
+        width,
+        height,
+        !enabled,
+        still,
+        ascent,
+        scene !== 'station',
+      )
       if (arrived && !vista.hasAttribute('data-surface')) {
         vista.setAttribute('data-surface', '')
         onSurface?.()
@@ -166,17 +201,29 @@ export function openView(preference = 1, onSurface?: () => void) {
       if (windowBox.dataset.track !== track) windowBox.dataset.track = track
       drawn = now
     }
-    if (drawWater || time - hit < 0.22 || still) rack.draw(time, still, dirty)
+    if (scene !== 'station') action.draw(time)
+    else if (drawWater || time - hit < 0.22 || still) rack.draw(time, still, dirty)
     dirty = false
   }
   return {
     dispose() {
       handlers.abort()
       rig?.dispose()
-      document.body.classList.remove('online-gpu', 'narrow', 'still')
+      document.body.classList.remove('online-gpu', 'narrow', 'still', 'night')
+      delete document.body.dataset.scene
     },
     update,
+    scene(next: Scene) {
+      if (scene === next && document.body.dataset.scene) return
+      scene = next
+      document.body.dataset.scene = scene
+      document.body.classList.toggle('night', scene !== 'station')
+      screen.style.left = screen.style.width = screen.style.height = ''
+      action.reset()
+      resize()
+    },
     reset() {
+      action.reset()
       water.reset()
       fleet.reset()
       rack.reset()
@@ -196,7 +243,8 @@ export function openView(preference = 1, onSurface?: () => void) {
     press(key: string, wrong = false) {
       hit = time
       if (!still) {
-        rack.press(key, wrong, time)
+        if (scene === 'station') rack.press(key, wrong, time)
+        else action.press(key, wrong, time)
         water.strike(time)
       }
     },
@@ -233,6 +281,7 @@ export function openView(preference = 1, onSurface?: () => void) {
     },
     motion(off: boolean) {
       still = off
+      if (still) action.reset()
       document.body.classList.toggle('still', still)
       invalidate()
     },

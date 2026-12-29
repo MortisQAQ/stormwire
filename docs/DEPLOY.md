@@ -62,7 +62,7 @@ git -C .tmp/site-branch push -u origin gh-pages
 $env:STORMWIRE_TEST_URL = 'https://alice.github.io/game/'
 $env:STORMWIRE_TEST_WIRE = 'wss://my-game.my-subdomain.workers.dev/wire'
 npm run test:rooms
-npm run test:browser -- chase paceLink offline workshop friends
+npm run test:browser -- night chase paceLink offline workshop friends
 ```
 
 `offline` 是单人流程测试的名字。设置页面 URL 后，这组测试会直接打开线上游戏。也可通过 `npx wrangler@4.161.0 dev --local` 在本地模拟 Worker，将测试服务地址改为其输出的 `ws://127.0.0.1:端口/wire`，保留配置允许的网页来源，单独运行 `npm run test:rooms`。

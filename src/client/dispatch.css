@@ -1,0 +1,495 @@
+/* Coordinates use the width of the printable part of the sheet. Letter
+   cells reserve their own advance even when the font is loading. */
+#monitor .dispatch {
+  height: 100%;
+  padding: 0;
+  display: grid;
+  grid-template-rows: 13% 74% 13%;
+  color: var(--ink);
+  position: relative;
+}
+.dispatch-line,
+.dispatch-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font:
+    500 max(13px, 3.24cqw)/1.2 var(--mono),
+    var(--font);
+  white-space: nowrap;
+}
+.dispatch-line {
+  padding: 0 0.55cqw;
+}
+.dispatch-line #speed,
+.dispatch-line #myrank {
+  font: inherit;
+  letter-spacing: 0;
+}
+.dispatch-line #myrank {
+  min-height: 100%;
+}
+.dispatch .ink-route {
+  position: relative;
+  width: 48%;
+  height: max(1px, 0.21cqw);
+  background: #49362661;
+}
+.dispatch #myline {
+  background: currentColor;
+  box-shadow: none;
+}
+.ink-seat,
+.ink-gate {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: currentColor;
+}
+.ink-gate {
+  width: max(1px, 0.24cqw);
+  height: 1.44cqw;
+  opacity: 0.7;
+}
+.ink-gate.next {
+  height: 2cqw;
+  background: var(--red);
+  opacity: 1;
+}
+.ink-seat {
+  height: max(3px, 0.89cqw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  opacity: 0.68;
+}
+.ink-seat.me {
+  background: var(--red);
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-radius: 0;
+  height: max(5px, 1.34cqw);
+  opacity: 1;
+  z-index: 1;
+}
+.ink-seat.tracked {
+  background: var(--red);
+  opacity: 1;
+}
+.dispatch.urgent #myrank,
+.dispatch.urgent .delta,
+.dispatch.miss #guide {
+  color: var(--red);
+}
+.dispatch-foot {
+  position: relative;
+  font-size: max(11px, 2.6cqw);
+  letter-spacing: 0.025em;
+  padding: 0 0.44cqw;
+}
+.dispatch #lamps {
+  display: flex;
+  align-items: center;
+  gap: 0.8cqw;
+  transform: none;
+}
+.dispatch #lamps i {
+  width: max(5px, 1.13cqw);
+  height: max(5px, 1.13cqw);
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: none;
+}
+.dispatch #lamps i.off {
+  background: transparent;
+  border-color: var(--red);
+}
+.dispatch.risk #lamps i:not(.off) {
+  background: var(--red);
+  border-color: var(--red);
+}
+.dispatch #guide {
+  color: var(--rival);
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 700 max(11px, 2.48cqw)/1.22 var(--font);
+  letter-spacing: 0.08em;
+  max-width: 54%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dispatch.ready #guide {
+  font-size: max(12px, 2.85cqw);
+}
+.typescript {
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+  align-items: center;
+  white-space: pre;
+  font:
+    400 5.77cqw/1.48 Strike,
+    'Courier New',
+    monospace;
+  letter-spacing: 0;
+  text-align: left;
+  padding: 1.15cqw 0 0 0.36cqw;
+  min-width: 0;
+}
+.type-row {
+  height: 1.48em;
+}
+.type-row .char {
+  position: relative;
+  display: inline-block;
+  width: 0.61em;
+  text-align: center;
+  color: color-mix(in srgb, var(--ink) 73%, transparent);
+  text-shadow: none;
+  animation: none;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+.type-row:not(.focus-row) .typed {
+  color: color-mix(in srgb, var(--correct) 88%, transparent);
+}
+.type-row.focus-row .typed {
+  color: var(--correct);
+}
+.dispatch.ready .type-row .current {
+  background: none;
+  outline: none;
+  color: color-mix(in srgb, var(--ink) 73%, transparent);
+  box-shadow: none;
+}
+.type-row .current {
+  color: var(--copy);
+}
+.dispatch:not(.ready) .current::before {
+  content: '';
+  position: absolute;
+  left: -0.035em;
+  top: 0.08em;
+  height: 1.02em;
+  width: max(1.7px, 0.075em);
+  background: var(--red);
+}
+.dispatch .char.gap.current::after,
+.dispatch.miss .char.current::after {
+  content: '';
+  position: absolute;
+  inset: auto 0.06em 0.29em 0.09em;
+  transform: none;
+  width: auto;
+  height: 0.078em;
+  background: var(--red);
+}
+.dispatch.miss .char.current {
+  color: var(--red);
+}
+.dispatch.miss .char.current::after {
+  height: 0.12em;
+  left: 0;
+  right: 0;
+}
+.type-row .ghost:not(.current)::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 0.115em);
+  bottom: 0.055em;
+  border-left: 0.115em solid transparent;
+  border-right: 0.115em solid transparent;
+  border-bottom: 0.16em solid var(--rival);
+}
+#monitor:has(.radio-log) {
+  mix-blend-mode: normal !important;
+}
+#monitor .radio-log {
+  position: absolute;
+  z-index: 1;
+  top: 112%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #071316f2;
+  box-shadow: 0 6px 23px #0009;
+  width: min(115%, 94vw);
+  height: auto;
+  max-height: 36dvh;
+  overflow: auto;
+  padding: 1.6cqw 2.9cqw 2cqw;
+  border: 1px solid #bda98f66;
+  font:
+    500 max(12px, 2.6cqw) var(--mono),
+    var(--font);
+  --ink: #f6e2bf;
+  --copy: #dbd2bb;
+  --dim: #b8b7aa;
+  --mint: #edcc92;
+  --orange: #ea8b61;
+  color: var(--copy);
+  scrollbar-color: #957e5f #0a1a1c;
+}
+.radio-stats,
+.radio-seats > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+}
+.radio-stats {
+  border-bottom: 1px solid #ddc7a83d;
+  padding-bottom: 1cqw;
+  margin-bottom: 1.4cqw;
+}
+.radio-stats #typed {
+  margin: 0;
+}
+.radio-seats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1cqw 6cqw;
+}
+.radio-seats span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.radio-seats b {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.radio-seats .me {
+  color: var(--mint);
+}
+.radio-seats .tracked {
+  color: var(--orange);
+}
+.radio-seats .out {
+  opacity: 0.5;
+}
+#ranking.radio-log {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7cqw 4cqw;
+}
+#ranking.radio-log .boardtitle {
+  grid-column: 1/-1;
+  margin: 0;
+  padding-bottom: 0.6cqw;
+  height: auto;
+  font-size: 1em;
+}
+#ranking.radio-log .row {
+  height: auto;
+  gap: 1.2cqw;
+  padding: 0;
+  border: none;
+  font-size: 0.95em;
+}
+#ranking.radio-log .row.self {
+  color: var(--orange);
+}
+#ranking.radio-log .row span,
+#ranking.radio-log .row b {
+  font-size: 1em;
+}
+#ranking.radio-log .row small {
+  display: none;
+}
+@container (width < 446px) {
+  #ranking.radio-log {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+[data-scene='watch'] .result {
+  padding: 0;
+  justify-content: center;
+}
+[data-scene='watch'] .eyebrow,
+[data-scene='watch'] .endcopy .bar svg,
+[data-scene='watch'] .endcopy kbd {
+  display: none;
+}
+[data-scene='watch'] .endcopy,
+[data-scene='watch'] .pass {
+  align-items: center;
+  justify-content: space-evenly;
+  width: 100%;
+}
+[data-scene='watch'] h2 {
+  font: 900 6.45cqw/1.22 var(--font);
+  letter-spacing: 0.17em;
+  margin: 0 -0.17em 0 0;
+}
+[data-scene='watch'] .eyebrow.red + h2 {
+  color: var(--red);
+}
+[data-scene='watch'] .metrics {
+  font-size: max(11px, 2.53cqw);
+  gap: 4cqw;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+[data-scene='watch'] .metrics strong {
+  font-size: max(13px, 3.4cqw);
+}
+[data-scene='watch'] #wait,
+[data-scene='watch'] .endcopy p,
+[data-scene='watch'] .pass p {
+  font-size: max(11px, 2.9cqw);
+  text-align: center;
+  white-space: nowrap;
+}
+[data-scene='watch'] .endcopy .bar {
+  gap: 5cqw;
+  margin: 0;
+}
+[data-scene='watch'] #monitor :is(.lobby, .spectate) button,
+[data-scene='watch'] #monitor .endcopy .bar button {
+  font: 600 max(12px, 3cqw)/1.3 var(--font);
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  height: auto;
+  min-height: max(20px, 5.1cqw);
+  min-width: 0;
+  color: var(--ink);
+  box-shadow: none;
+  background: none;
+  letter-spacing: 0.09em;
+}
+[data-scene='watch'] #monitor .lobby .bar .primary,
+[data-scene='watch'] #monitor .endcopy .bar .primary {
+  border-bottom: 0.31cqw solid currentColor;
+  color: var(--red);
+}
+[data-scene='watch'] #monitor :is(.lobby, .spectate, .endcopy) :is(.btn, .textbtn):hover:enabled {
+  color: var(--red);
+  background: none;
+  box-shadow: none;
+}
+
+/* The room code, seats and spectator report use the same physical sheet. */
+.night .lobby,
+.night .spectate {
+  display: grid;
+  grid-template-rows: 18% 15% 49% 18%;
+  padding: 0;
+  font: 500 max(11px, 2.6cqw) var(--font);
+}
+.night .lobbyhead h2,
+.night .lobbyhead .code {
+  margin: 0;
+  letter-spacing: 0.06em;
+  font-size: 1.27em;
+}
+.night .lobbyhead .code {
+  margin-left: 0.5em;
+  letter-spacing: 0.13em;
+  line-height: 1.04;
+}
+.night .lobbyInfo {
+  gap: 1.3cqw;
+  overflow: hidden;
+}
+.night .lobbyInfo,
+.night .lobby .who {
+  margin: 0;
+  color: var(--copy);
+  white-space: nowrap;
+  font-size: 1em;
+}
+.night .lobbyInfo span {
+  flex: none;
+}
+.night .lobby .bar:last-child {
+  gap: 3.1cqw;
+  margin: 0;
+}
+.night .seats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 0 1.5cqw;
+  padding: 0.5cqw 0;
+}
+.night .seat {
+  background: none;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 0;
+  font-size: 1em;
+  height: auto;
+}
+.night .seat span {
+  white-space: nowrap;
+  font-size: 1.05em;
+}
+.night .seat i {
+  font-size: 0.88em;
+  color: inherit;
+}
+.night .seat.empty {
+  font-size: 0;
+}
+.night .seat.empty::before {
+  content: '· · ·';
+  font: 500 2.8cqw var(--mono);
+}
+.night .spectate {
+  grid-template-rows: 18% 20% 62%;
+}
+.night .spectate .heathead {
+  height: auto;
+}
+.night .spectate .phase,
+.night #observed {
+  font-size: 1.14em;
+  margin: 0;
+}
+.night #observed {
+  align-self: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.night #observe-board {
+  gap: 0.5cqw 4cqw;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+}
+.night #observe-board .row {
+  height: auto;
+  gap: 1cqw;
+}
+.night #observe-board .row,
+.night #observe-board .row span {
+  font-size: 1em;
+}
+.night #observe-board .row .rail {
+  height: 2px;
+  min-width: 3cqw;
+}
+.night #observe-board .row small {
+  display: none;
+}
+@container (width < 420px) {
+  .night .lobbyInfo {
+    gap: 0.92cqw;
+    font-size: 0.96em;
+  }
+  .night .lobbyInfo strong {
+    min-width: 4em;
+  }
+  .night .lobbyInfo span:last-child {
+    flex-shrink: 1;
+    max-width: 63cqw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .night .lobby .bar svg,
+  .night .lobbyhead svg {
+    display: none;
+  }
+}

@@ -19,7 +19,9 @@
     </button>
   </div>
   <div class="lobbyInfo">
-    <span>{room.people.length} / 8 名真人</span>·<strong>{room.title}</strong>·<span>
+    <span>{room.people.length} / 8 名真人</span>·<strong title={room.title}>{room.title}</strong>·<span
+      title={ruleSummary(room.rules)}
+    >
       {ruleSummary(room.rules)}
     </span>
   </div>
@@ -27,7 +29,7 @@
     {#each seats as player, i (player?.id ?? i)}
       {#if player}
         <div class={['seat', { self: player.id === self }]}>
-          <span>{player.name}</span><i>
+          <span title={player.name}>{player.name}</span><i>
             {player.id === self ? '你 · ' : ''}{player.id === room.host ? '房主' : '已就绪'}
           </i>
         </div>

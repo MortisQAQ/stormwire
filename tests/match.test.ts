@@ -40,6 +40,13 @@ test('the countdown, stale inputs, and an eliminated station cannot change progr
   assert.equal(m.key('0', s.text[1], s.now + 1, 1), 'ignored')
   assert.equal(accuracy(p), 25)
 })
+test('a miss never rounds up to perfect accuracy', () => {
+  assert.equal(accuracy({ total: 0, misses: 0 }), 100)
+  assert.equal(accuracy({ total: 239, misses: 0 }), 100)
+  assert.equal(accuracy({ total: 239, misses: 1 }), 99.6)
+  assert.equal(accuracy({ total: 963, misses: 1 }), 99.9)
+  assert.equal(accuracy({ total: 2500, misses: 1 }), 99.9)
+})
 test('three rounds are distinct, reset lost signals and retain cumulative WPM', () => {
   const m = race(),
     s = m.s

@@ -1,0 +1,559 @@
+@import './dispatch.css';
+@font-face {
+  font-family: Strike;
+  src: url('../../node_modules/@fontsource/special-elite/files/special-elite-latin-400-normal.woff2')
+    format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#watch,
+.night .wordmark,
+.night #hood,
+.night #cabin,
+.night #shaft,
+.night #falloff,
+.night #alert,
+.night #monitor::before,
+[data-scene='descent'] #vista {
+  display: none;
+}
+.night header {
+  justify-content: end;
+  z-index: 2;
+  padding: clamp(6px, 1.55vh, 28px) clamp(8px, 1.4vw, 36px);
+}
+.night #tools {
+  gap: clamp(1px, 0.27vw, 8px);
+}
+.night header .tool {
+  backdrop-filter: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  color: #f5ebd2a6;
+  filter: drop-shadow(0 1px 4px #001017);
+  font-size: clamp(15px, 1.16vw, 26px);
+}
+.night header .tool:hover,
+.night header .tool:focus-visible {
+  color: #fff6df;
+}
+.night dialog {
+  box-shadow:
+    0 18px 68px #000c,
+    inset 0 0 0 1px #91a6a024;
+  border: 1px solid #63553f;
+  border-radius: 2px;
+  background: linear-gradient(160deg, #14282a, #09191b 62%, #071517);
+}
+.night dialog::backdrop {
+  background: #010809ab;
+  backdrop-filter: blur(6px);
+}
+.night .modalTop {
+  background: none;
+  box-shadow: none;
+  border-color: #d0bf9a40;
+}
+.night .modalTop::after {
+  display: none;
+}
+.night dialog .btn.primary {
+  box-shadow: none;
+  background: #e1c399;
+  border-color: #e1c399;
+  color: #241a11;
+}
+.night dialog .btn {
+  border-radius: 2px;
+}
+.night dialog .btn:hover {
+  filter: brightness(1.12);
+}
+.night .choice,
+.night .pack {
+  border-radius: 2px;
+}
+
+/* Descent. The title is part of the original art; all actions are live. */
+[data-scene='descent'] #monitor {
+  position: fixed;
+  inset: 0 !important;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  background: #02090b;
+  color: #f1dfbd;
+  box-shadow: none;
+}
+.descent {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(215dvh, max(100vw, min(177.68dvh, 114vw)));
+  aspect-ratio: 1672/941;
+  container-type: inline-size;
+}
+.descent h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+}
+.descent h1 img {
+  display: none;
+}
+.descent > img,
+.descent > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.descent > canvas {
+  mix-blend-mode: screen;
+  opacity: 0.65;
+  mask-image: linear-gradient(90deg, transparent 38%, #000 67%);
+}
+.descent::after {
+  content: '';
+  position: absolute;
+  width: 11%;
+  aspect-ratio: 1;
+  left: 73.5%;
+  top: 38%;
+  background: radial-gradient(closest-side, #ffcf854d, transparent);
+  mix-blend-mode: screen;
+  animation: signal-light 4.8s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.night-menu {
+  position: absolute;
+  left: 10.4%;
+  top: 58.5%;
+  display: grid;
+  justify-items: start;
+  row-gap: clamp(5px, 1cqw, 21px);
+  text-shadow: 0 1px 8px #00100fcc;
+}
+.night-menu button {
+  min-height: max(32px, 2.24cqw);
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-shadow: inherit;
+}
+.night-menu .send {
+  display: flex;
+  gap: 1.32cqw;
+  font-weight: 700;
+  font-size: max(21px, 1.76cqw);
+  letter-spacing: 0.19em;
+  min-height: max(36px, 3.15cqw);
+}
+.send i {
+  width: max(3px, 0.23cqw);
+  height: 1em;
+  background: #ff7752;
+  box-shadow: 0 0 12px #f4442599;
+}
+.send small {
+  font: 500 max(11px, 0.86cqw) var(--mono);
+  opacity: 0.77;
+  margin-top: 0.17em;
+  letter-spacing: 0.1em;
+}
+.night-menu .send:hover {
+  color: #fff5d8;
+}
+.night-menu .send:hover small {
+  color: #ffa87e;
+  opacity: 1;
+}
+.tuning,
+.night-links,
+.lengths,
+.night-rate {
+  display: flex;
+  align-items: center;
+}
+.tuning {
+  font-size: max(14px, 1.06cqw);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  gap: max(16px, 1.65cqw);
+  color: #c3c9bc;
+}
+.lengths {
+  gap: max(6px, 0.72cqw);
+}
+.lengths i {
+  font: 500 0.9em var(--mono);
+  opacity: 0.42;
+}
+.lengths button[aria-pressed='false'] {
+  color: #a4aea9;
+}
+.lengths button[aria-pressed='true'] {
+  color: #efdebd;
+  position: relative;
+}
+.lengths button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  left: 1px;
+  right: 0.1em;
+  bottom: 0.05em;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.7;
+}
+.night-rate {
+  font: 500 max(14px, 1.02cqw) var(--mono);
+  letter-spacing: 0.02em;
+  gap: 0.18cqw;
+}
+.night-rate button:first-child,
+.night-rate button:last-child {
+  font: 400 max(24px, 1.7cqw)/0.98 Arial;
+  width: max(26px, 1.8cqw);
+  padding-bottom: 0.13em;
+}
+.night-rate [data-go='skill'] {
+  min-width: 7.1ch;
+}
+.night-links {
+  gap: max(22px, 1.7cqw);
+}
+.night-menu .night-selection,
+.night-links {
+  color: #a8b5ad;
+  letter-spacing: 0.14em;
+  font-size: max(13px, 0.93cqw);
+  font-weight: 500;
+}
+.night-selection {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 36cqw;
+}
+.night #monitor .night-menu button:hover:enabled,
+.night #monitor .night-menu button:focus-visible {
+  color: #ffa17f;
+}
+.night #monitor .night-menu :focus-visible {
+  outline: 1px dashed currentColor;
+  outline-offset: 2px;
+}
+
+@media (max-aspect-ratio: 154/100) {
+  .descent > img {
+    mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent);
+  }
+}
+@media (min-aspect-ratio: 21/10) {
+  .descent > img {
+    mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .descent {
+    width: 110vw;
+    top: 35%;
+  }
+  .night-menu {
+    top: 90%;
+    left: 14%;
+    row-gap: 1cqw;
+  }
+  .night-menu .send {
+    font-size: max(21px, 4.25cqw);
+    gap: 2cqw;
+    min-height: 9cqw;
+  }
+  .send small {
+    font-size: max(11px, 2.4cqw);
+  }
+  .night-menu button {
+    min-height: max(37px, 6.8cqw);
+  }
+  .tuning {
+    font-size: max(14px, 3.1cqw);
+    gap: 3cqw;
+  }
+  .lengths {
+    gap: 1.5cqw;
+  }
+  .night-rate {
+    font-size: max(13px, 3cqw);
+  }
+  .night-rate button:first-child,
+  .night-rate button:last-child {
+    font-size: max(22px, 5cqw);
+    width: max(26px, 6.3cqw);
+  }
+  .night-menu .night-selection,
+  .night-links {
+    font-size: max(13px, 2.7cqw);
+  }
+  .night-selection {
+    max-width: 70cqw;
+  }
+  .night-links {
+    gap: 5cqw;
+  }
+}
+/* On phones the two halves of the same plate stack vertically. The rider
+   stays lit, and the original stencilled title retains its legible size. */
+@media (max-aspect-ratio: 7/10) {
+  .descent {
+    width: 100vw;
+    height: 100dvh;
+    inset: 0;
+    transform: none;
+  }
+  .descent > img,
+  .descent > canvas {
+    width: max(208vw, 116dvh);
+    height: auto;
+    aspect-ratio: 1672/941;
+    left: 50%;
+    top: -2%;
+    transform: translateX(-75.9%);
+    mask-image: linear-gradient(black 55%, transparent 81%);
+  }
+  .descent::after {
+    left: 45%;
+    top: 22%;
+    width: 23%;
+  }
+  .descent h1 {
+    width: min(91vw, 55dvh);
+    height: auto;
+    aspect-ratio: 3;
+    left: 50%;
+    top: 55%;
+    transform: translate(-50%, -50%);
+    mask-image: linear-gradient(transparent, #000 15%, #000 87%, transparent);
+    mix-blend-mode: lighten;
+  }
+  .descent h1 img {
+    display: block;
+    position: absolute;
+    width: 254%;
+    transform: translate(-7.7%, -26.6%);
+    mask-image: linear-gradient(90deg, transparent 7.8%, #000 10%, #000 44.9%, transparent 46.8%);
+  }
+  .night-menu {
+    left: 10.4%;
+    top: 66%;
+    row-gap: min(3vw, 1.35dvh);
+  }
+  .night-menu .send {
+    font-size: clamp(22px, 5.5cqw, 3.6dvh);
+    gap: 4cqw;
+  }
+  .tuning {
+    font-size: max(14px, 3.84cqw);
+  }
+  .night-rate {
+    font-size: max(13px, 3.53cqw);
+  }
+  .night-rate button:first-child,
+  .night-rate button:last-child {
+    width: max(26px, 7.5cqw);
+  }
+  .night-links {
+    font-size: max(14px, 3.56cqw);
+  }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .night-menu {
+    top: 54%;
+    gap: 0;
+  }
+  .night-menu button {
+    min-height: 30px;
+  }
+  .night-menu .send {
+    min-height: 32px;
+  }
+}
+
+/* Clip the animated glass at the real lamp, sheet, and metal rim. The
+   foreground and typebars stay sharp even through the depth-of-field pass. */
+.night #vista {
+  background: #030708;
+}
+.night #watch {
+  position: absolute;
+  display: block;
+}
+#desk {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#typebars {
+  position: absolute;
+  left: 30.50239%;
+  top: 49.94687%;
+  width: 40.66986%;
+  height: 38.89479%;
+}
+#watch > i {
+  position: absolute;
+  left: 85.77%;
+  top: 63.23%;
+  width: 5.2%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, #ff4d237a, transparent);
+  opacity: 0.28;
+  mix-blend-mode: screen;
+}
+#watch.danger > i {
+  animation: signal-light 1.18s ease-in-out infinite alternate;
+}
+#watch.fault > i {
+  animation: none;
+  opacity: 1;
+  width: 7.4%;
+}
+@keyframes signal-light {
+  from {
+    opacity: 0.1;
+  }
+  to {
+    opacity: 0.87;
+  }
+}
+.still .descent::after,
+.still #watch.danger > i {
+  animation: none;
+}
+.night #ocean {
+  transform: none;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 90%,
+    98% 99%,
+    71.5% 99%,
+    70.8% 65%,
+    68.6% 60.2%,
+    24% 60.85%,
+    23.2% 72%,
+    22.8% 99%,
+    1.6% 99%,
+    0 92%,
+    0 85%,
+    12% 73.3%,
+    20.7% 61%,
+    18.6% 50%,
+    14.8% 41%,
+    9.5% 35%,
+    6.6% 20%,
+    0 22%
+  );
+  opacity: 0.84;
+  filter: blur(clamp(0.7px, 0.095vw, 2.1px)) brightness(0.72) saturate(0.81);
+  transition:
+    filter 1.6s,
+    opacity 1.6s;
+}
+.night #ocean #cables,
+.night #ocean #rig {
+  mask-image: linear-gradient(90deg, #0009 19%, #0005 29%, #0006 52%, #0005 62%, #000a 75%, #000 82%);
+  filter: contrast(1.12);
+}
+.night #vista[data-outcome='cut'] #ocean {
+  opacity: 0.42;
+  filter: blur(2px) saturate(0.23);
+}
+.night #vista[data-outcome='cut'] #watch > i {
+  background: radial-gradient(closest-side, #0b0604 16%, transparent 30%);
+  opacity: 1;
+  mix-blend-mode: multiply;
+}
+.night #vista[data-outcome='rise'] #ocean {
+  opacity: 1;
+  filter: blur(0.5px) brightness(0.94) saturate(0.88);
+}
+.night #vista[data-surface] #watch {
+  filter: brightness(1.11);
+}
+.night #vista.duel:not([data-surface]) #ocean::after {
+  background: none;
+}
+.night #ocean::after {
+  background: none;
+}
+@media (max-aspect-ratio: 2/3) {
+  #watch {
+    mask-image: linear-gradient(transparent, #000 12%, #000 89%, transparent);
+  }
+  .night #ocean {
+    mask-image: linear-gradient(transparent, #000 26%);
+  }
+}
+@media (min-aspect-ratio: 27/10) {
+  #watch {
+    mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  }
+}
+[data-scene='watch'] #monitor {
+  transform: none;
+  container-type: inline-size;
+  --ink: #24170f;
+  --copy: #38291e;
+  --red: #962519;
+  --correct: #20140b;
+  --rival: #812819;
+  --mint: #642318;
+  --orange: #982714;
+  color: var(--ink);
+  overflow: visible;
+}
+[data-scene='watch'] #monitor:not(.amber) {
+  background: none;
+  box-shadow: none;
+  mix-blend-mode: multiply;
+}
+[data-scene='watch'] #monitor.amber {
+  --ink: #ffedc7;
+  --correct: #ffcd7b;
+  --rival: #ff9672;
+  --mint: #ffd174;
+  --red: #ff9568;
+  --orange: #ffbf65;
+  outline: 1.6cqw solid #22170f;
+}
+[data-scene='watch'] #content {
+  width: 99.7%;
+  height: 99%;
+  margin: auto;
+  top: 0.5%;
+  transform: rotate(-0.18deg);
+}
+[data-scene='watch'] #monitor :focus-visible {
+  outline: 1px dashed currentColor;
+}
+[data-scene='watch'] #monitor button:hover:enabled {
+  color: var(--red);
+}

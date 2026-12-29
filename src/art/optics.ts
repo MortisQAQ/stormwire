@@ -2,6 +2,31 @@ import plan from './plan.json'
 
 export const clamp = (x: number) => Math.min(1, Math.max(0, x))
 
+/**
+ * Measured on watch-source.png, in source pixels. A single optical transform
+ * keeps the glass, typebars, key travel and ink registered at any zoom. A
+ * taller display can crop the desk, but never the paper or its margins.
+ */
+export function watchFrame(w: number, h: number) {
+  const width = Math.min(w * 2.68, h * 2.72, Math.max(w * 1.12, h * 1.94, 1280))
+  const scale = width / 1672
+  const height = scale * 941
+  const top = (h - height) * (height > h ? 0.408 : 0.42)
+  const left = (w - width) / 2
+  const rect = (x: number, y: number, dx: number, dy: number) => ({
+    x: left + x * scale,
+    y: top + y * scale,
+    width: dx * scale,
+    height: dy * scale,
+  })
+  return {
+    desk: rect(0, 0, 1672, 941),
+    paper: rect(559, 258, 550, 212),
+    glass: rect(230, 0, 1280, 393),
+    zoom: scale,
+  }
+}
+
 /** One fixed lens shared by the paper, the 3D set and its moving parts.
  * All inputs are dimensions. No pointer, match phase or elapsed time. */
 export function framing(w: number, h: number) {

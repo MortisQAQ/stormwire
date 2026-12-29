@@ -54,6 +54,8 @@ ready   →   live   →   break   →   ready
 ## 画面和声音
 
 - `client/App.svelte` 从快照取得当前选手、界面和目标。纸卷是 Svelte 管理的 DOM。文字不依赖 GPU，键盘事件不等待动效完成。
+- `Library.settings.night` 是本地显示偏好，默认启用。夜班由 `Descent.svelte` 和 `Dispatch.svelte` 展示外景与电文，旧式机柜保留 `Home.svelte`、`Chase.svelte` 和 `Race.svelte`。两种场景共用会话、输入、房间协议、追逐目标和结算。更换场景只重新取景，不能重置进度或改变比赛时钟。
+- 夜班场景的 `watchFrame` 把机台、纸面与舷窗投影到同一坐标系。`art/typewriter.ts` 从母图中取出对应键帽并绘制字杆。它只消费按键事件，不负责判定。`RollingText.svelte` 按原文索引计算每行范围，保持空格和回退位置。
 - `art/plan.json` 记录机柜的尺寸和投影参数。Blender 脚本与网页读取同一份设计图。`art/optics.ts` 只按窗口大小取景。`art/instruments.ts` 控制键程、导轨、铃锤、手轮、表针和灯。`art/dial.ts` 绘制表镜与辉光管。
 - `art/line.ts` 用座次确定舱位。追逐目标由 `client/course.ts` 计算。灯下的指示、纸上标记和声像都用同一个座次映射，淘汰后不重排。`art/bell.ts` 负责 Three.js 活动舱体，低功耗模式按相同的姿态使用烘焙图集。
 - `art/view.ts` 管理显示时钟、暂停、质量切换和 WebGL 上下文丢失时的回退。水下场景的随机数流与题库和 AI 独立。只有权威胜利事件能触发破水结局，切换画面不改变胜负。
