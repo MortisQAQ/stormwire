@@ -83,14 +83,79 @@ async function resizeView(page, width, height) {
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   )
 }
-const checkPhrase = async (p) => {
-  const dimensions = await p.locator('#phrase').evaluate((el) => ({
-    displayed: el.textContent,
-    raw: el.getAttribute('aria-label'),
-    contained: el.offsetHeight <= el.parentElement.clientHeight && el.scrollWidth <= el.clientWidth + 1,
-  }))
-  assert.equal(dimensions.displayed, dimensions.raw)
-  assert.ok(dimensions.contained)
+// Every visible character (including an automatic Chinese stop) must have
+// the same x coordinate on the copy and on the ribbon. Never put future
+// letters into the lower row, even during an IME composition.
+const checkPhrase = async (p, wrong = '') => {
+  const d = await p.locator('#phrase').evaluate((el) => {
+    const original = el.querySelector('.focus-row')
+    const imprint = el.querySelector('.imprint')
+    const read = (root, selector) =>
+      Array.from(root.querySelectorAll(selector), (node) => node.textContent).join('')
+    const top = [...original.querySelectorAll('span')]
+    const bottom = [...imprint.querySelectorAll('span')]
+    const upcoming = [...el.querySelectorAll('.next-copy')]
+    const allRows = [original, imprint, ...upcoming]
+    const rect = (node) => node.getBoundingClientRect()
+    const bounds = rect(el)
+    const pos = Number.parseInt(document.querySelector('#typed').textContent, 10)
+    return {
+      pos,
+      start: Number(el.dataset.start),
+      end: Number(el.dataset.end),
+      raw: el.getAttribute('aria-label'),
+      copy: read(original, '.char'),
+      printed: read(imprint, '.typed'),
+      preview: upcoming.length ? read(upcoming[0], '.char') : '',
+      ahead: read(el, '.next-copy .char'),
+      upcoming: upcoming.length,
+      depth: Number(el.dataset.depth),
+      baseline: rect(imprint).top,
+      wrong: read(imprint, '.mistake'),
+      active: read(original, '.current'),
+      cursors: imprint.querySelectorAll('.type-caret').length,
+      alignment: Math.max(
+        ...bottom.map((n, i) => (top[i] ? Math.abs(rect(n).left - rect(top[i]).left) : Infinity)),
+      ),
+      stops: read(imprint, '.han-stop'),
+      expectedStops: top
+        .slice(0, -1)
+        .filter((n, i) => i < bottom.length - 1 && n.classList.contains('han-stop'))
+        .map((n) => n.textContent)
+        .join(''),
+      rows: el.querySelectorAll('.type-row').length,
+      ordered: allRows.every((line, i) => !i || rect(allRows[i - 1]).bottom <= rect(line).top + 0.2),
+      size: [el.scrollWidth, el.clientWidth, el.offsetHeight, el.parentElement.clientHeight],
+      contained:
+        el.scrollWidth <= el.clientWidth + 1 &&
+        el.offsetHeight <= el.parentElement.clientHeight + 1 &&
+        top
+          .concat(bottom, ...upcoming.map((line) => [...line.querySelectorAll('span')]))
+          .every(
+            (c) =>
+              rect(c).left >= bounds.left - 1 &&
+              rect(c).right <= bounds.right + 1 &&
+              rect(c).top >= bounds.top - 1 &&
+              rect(c).bottom <= bounds.bottom + 1,
+          ),
+    }
+  })
+  assert.equal(d.rows, 2)
+  assert.ok(d.ordered && d.contained, JSON.stringify(d))
+  assert.ok(d.start <= d.pos && d.pos < d.end)
+  assert.equal(d.copy, d.raw.slice(d.start, d.end))
+  assert.equal(d.ahead, d.raw.slice(d.end, d.end + d.ahead.length))
+  assert.ok(d.upcoming <= d.depth)
+  if (d.end + d.ahead.length < d.raw.length) assert.equal(d.upcoming, d.depth)
+  assert.equal(d.preview, d.raw.slice(d.end, d.end + d.preview.length))
+  if (d.end < d.raw.length) assert.ok(d.preview.length)
+  assert.equal(d.active, d.raw[d.pos])
+  assert.equal(d.printed, d.raw.slice(d.start, d.pos))
+  assert.equal(d.stops, d.expectedStops)
+  assert.equal(d.cursors, 1)
+  assert.equal(d.wrong, wrong)
+  assert.ok(d.alignment < 0.35, 'misaligned copy and imprint ' + JSON.stringify(d))
+  return d
 }
 
 function monitorInput() {
@@ -197,6 +262,7 @@ async function chinese() {
   await input.compose('pinyin')
   assert.equal(await p.locator('#keys').inputValue(), 'pinyin')
   assert.equal(await count(p), 0)
+  await checkPhrase(p)
   await shot(p, 'zh-preedit')
   await input.compose('')
   await p.keyboard.type('abc')
@@ -217,14 +283,21 @@ async function chinese() {
   await input.commit(line.slice(0, 4))
   assert.equal(await count(p), 4)
   assert.equal(await p.locator('.current').textContent(), line[4])
+  await checkPhrase(p)
   assert.equal(await p.locator('#keys').inputValue(), '')
   await shot(p, 'zh')
   await p.keyboard.insertText(line.slice(4, 7) + '錯誤候選')
   assert.equal(await count(p), 7)
   assert.equal(await p.locator('#lamps .off').count(), 1)
   assert.match(await p.locator('#guide').innerText(), /錯/)
-  await p.keyboard.insertText(line.slice(7, 10) + '，' + line.slice(10, 15))
-  assert.equal(await count(p), 15)
+  const firstRow = await checkPhrase(p, '錯')
+  const across = firstRow.end + 2
+  await p.keyboard.insertText(line.slice(7, 10) + '，' + line.slice(10, across))
+  assert.equal(await count(p), across)
+  const nextRow = await checkPhrase(p)
+  assert.equal(nextRow.start, firstRow.end, 'one IME commit may carry across the margin')
+  assert.equal(nextRow.copy, firstRow.preview)
+  assert.equal(nextRow.baseline, firstRow.baseline)
   assert.equal(await p.locator('#lamps .off').count(), 0)
   for (const [w, h] of [
     [320, 568],
@@ -233,7 +306,8 @@ async function chinese() {
     [1600, 900],
   ]) {
     await resizeView(p, w, h)
-    assert.equal(await p.locator('.focus-row .current').textContent(), line[15])
+    assert.equal(await p.locator('.focus-row .current').textContent(), line[across])
+    await checkPhrase(p)
     assert.ok(
       await p.locator('#monitor').evaluate((el) => {
         const rect = el.getBoundingClientRect()
@@ -261,14 +335,15 @@ async function chinese() {
   await p.waitForSelector('.chase #phrase')
   await p.waitForSelector('#keys:focus', { state: 'attached' })
   await input.compose('shi')
-  await input.commit(line.slice(15, 19))
-  assert.equal(await count(p), 19)
+  await input.commit(line.slice(across, across + 4))
+  assert.equal(await count(p), across + 4)
+  await checkPhrase(p)
   await shot(p, 'zh-station')
   await action(p, 'settings')
   await p.selectOption('#scene', 'night')
   await escape(p)
   await p.waitForSelector('#keys:focus', { state: 'attached' })
-  await p.keyboard.insertText(line.slice(19))
+  await p.keyboard.insertText(line.slice(across + 4))
   await p.waitForSelector('.result')
   assert.match(await p.locator('.endcopy .metrics').innerText(), /字\/分/)
   await action(p, 'exit')
@@ -285,6 +360,7 @@ async function chinese() {
   assert.equal(await live(p), '年年有余')
   await p.keyboard.insertText('年年有鱼')
   assert.equal(await count(p), 3)
+  await checkPhrase(p, '鱼')
   assert.equal(await p.locator('#lamps .off').count(), 1)
   await p.keyboard.insertText('余')
   await p.waitForSelector('.pass')
@@ -336,6 +412,8 @@ async function chineseRoom() {
     await input.commit(line.slice(0, 4) + '錯不上传')
     await b.waitForFunction(() => document.querySelector('.dispatch')?.dataset.gap === '-4')
     assert.deepEqual(strokes, [line.slice(0, 4) + '錯'])
+    await checkPhrase(a, '錯')
+    await checkPhrase(b)
     assert.equal(await count(a), 4)
     assert.equal(await a.locator('#lamps .off').count(), 1)
     await b.keyboard.insertText(line.slice(0, 7))
@@ -355,6 +433,8 @@ async function chineseRoom() {
     const [next, again] = await Promise.all([live(a), live(b)])
     assert.equal(next, again)
     assert.notEqual(next, line)
+    assert.equal((await checkPhrase(a)).printed, '')
+    assert.equal((await checkPhrase(b)).printed, '')
     await a.close()
     await b.waitForSelector('.result')
     await b.close()
@@ -388,17 +468,22 @@ async function night() {
         return problems
       }
       const paper = rect('#monitor'),
+        sheet = rect('#stock'),
         desk = rect('#desk')
       if (!inside(paper, view)) problems.push('offscreen')
+      if (!inside(paper, sheet) || sheet.top < 0 || paper.height < 0.66 * paper.width)
+        problems.push('stock')
       if (
         Math.abs(((paper.left - desk.left) / desk.width) * 1672 - 559) > 0.2 ||
-        Math.abs(((paper.top - desk.top) / desk.height) * 941 - 258) > 0.2
+        Math.abs(((paper.top - desk.top) / desk.height) * 941 - 104) > 0.2 ||
+        Math.abs(((paper.bottom - desk.top) / desk.height) * 941 - 470) > 0.2
       )
         problems.push('registration')
       if (document.querySelector('#desk').naturalWidth !== 1672) problems.push('desk')
-      if (document.querySelectorAll('.type-row').length !== 3) problems.push('rows')
+      if (document.querySelectorAll('.type-row').length !== 2) problems.push('rows')
+      if (document.querySelectorAll('.next-copy').length !== 3) problems.push('read ahead')
       for (const el of document.querySelectorAll(
-        '.type-row .char,.dispatch-line,.dispatch-foot,.dispatch #guide,#lamps',
+        '.paired-copy .char,.dispatch-line,.dispatch-foot,.dispatch #guide,#lamps',
       )) {
         if (!inside(el.getBoundingClientRect(), paper)) problems.push(el.className || el.id)
       }
@@ -485,10 +570,27 @@ async function night() {
   assert.equal(await count(p), 1)
   await p.keyboard.type(line.slice(1, 2))
   assert.equal(await p.locator('.current.gap').count(), 1)
+  await checkPhrase(p)
   await p.keyboard.type(wrong(line[2]))
+  await checkPhrase(p, wrong(line[2]))
+  await p.waitForSelector('.dispatch.miss', { state: 'detached' })
+  await checkPhrase(p, wrong(line[2]))
   assert.equal(await count(p), 2)
   assert.equal(await p.locator('#lamps .off').count(), 1)
-  await p.keyboard.type(line.slice(2, 44), { delay: 20 })
+  const margin = Number(await p.locator('#phrase').getAttribute('data-end'))
+  await p.keyboard.type(line.slice(2, margin - 1), { delay: 20 })
+  const before = await checkPhrase(p)
+  assert.equal(before.active, ' ')
+  assert.ok(before.preview.length > 0)
+  await p.keyboard.press('Space')
+  const rolled = await checkPhrase(p)
+  assert.equal(rolled.start, margin)
+  assert.equal(rolled.printed, '')
+  assert.equal(rolled.copy, before.preview)
+  assert.equal(rolled.baseline, before.baseline)
+  assert.equal(rolled.upcoming, 3)
+  assert.ok(rolled.copy.length + rolled.ahead.length >= 84)
+  await p.keyboard.type(line.slice(margin, 44), { delay: 20 })
   assert.equal(await count(p), 44)
   assert.equal(await p.locator('#lamps .off').count(), 0)
   await shot(p, 'night')
@@ -496,6 +598,7 @@ async function night() {
     await resizeView(p, width, height)
     assert.deepEqual(await measure(true), [], width + ' × ' + height + ' dispatch')
     assert.equal(await p.locator('.focus-row .current').textContent(), line[44])
+    await checkPhrase(p)
     if (width === 390) await shot(p, 'night-portrait')
   }
   await p.locator('#myrank').click()
@@ -536,6 +639,9 @@ async function night() {
   await pressEnter(p)
   const short = await live(p)
   assert.ok(short.length < 90)
+  await p.keyboard.press('Space')
+  await checkPhrase(p, ' ')
+  assert.equal(await p.locator('.imprint .mistake.gap').count(), 1)
   await p.keyboard.type(short, { delay: 20 })
   await p.waitForSelector('.pass')
   await escape(p)
@@ -610,6 +716,7 @@ async function chase() {
   await p.keyboard.type(wrong(text[18]))
   assert.ok((await count(p)) >= 12 && (await count(p)) < 18)
   assert.match(await p.locator('#guide').innerText(), /过载/)
+  await checkPhrase(p)
   await type(40)
   await p.keyboard.type(wrong(text[40]))
   await type(59)
@@ -644,6 +751,7 @@ async function chase() {
       'Clipped game at ' + width,
     )
     assert.equal(await p.locator('.current').textContent(), text[60])
+    await checkPhrase(p)
     if (width === 390) await shot(p, 'chase-phone')
   }
   await escape(p)
@@ -1421,6 +1529,7 @@ async function porthole() {
     const caret = p.locator('.focus-row .char.current')
     assert.equal(await caret.textContent(), line[pos])
     const input = line.slice(pos, pos + 13)
+    await checkPhrase(p)
     await p.keyboard.type(input)
     pos += input.length
     assert.equal(await count(p), pos)

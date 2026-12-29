@@ -11,7 +11,9 @@ export function watchFrame(w: number, h: number) {
   const width = Math.min(w * 2.68, h * 2.72, Math.max(w * 1.12, h * 1.94, 1280))
   const scale = width / 1672
   const height = scale * 941
-  const top = (h - height) * (height > h ? 0.408 : 0.42)
+  // Feed more stock out of the same platen. In shallow windows frame the
+  // desk a little lower so that the top edge stays below the controls.
+  const top = Math.max((h - height) * (height > h ? 0.408 : 0.42), Math.max(50, h * 0.055) - 86 * scale)
   const left = (w - width) / 2
   const rect = (x: number, y: number, dx: number, dy: number) => ({
     x: left + x * scale,
@@ -21,7 +23,8 @@ export function watchFrame(w: number, h: number) {
   })
   return {
     desk: rect(0, 0, 1672, 941),
-    paper: rect(559, 258, 550, 212),
+    sheet: rect(519, 76, 629, 400),
+    paper: rect(559, 104, 550, 366),
     glass: rect(230, 0, 1280, 393),
     zoom: scale,
   }

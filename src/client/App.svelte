@@ -66,6 +66,7 @@
   let missAt: number | undefined
   const s = $derived(client.match)
   const me = $derived(s?.racers.find((p) => p.id === client.self))
+  const misprint = $derived(client.misprint?.index === me?.index ? client.misprint?.key : undefined)
   const mode = $derived(s && me ? screenFor(s, me, client.watching) : undefined)
   const race = $derived(s?.gates && me && mode === 'live' ? raceView(s, me) : undefined)
   const active = $derived(!!s && mode !== 'result')
@@ -481,6 +482,18 @@
     <canvas id="rig"></canvas>
     <canvas id="bubbles"></canvas>
   </div>
+  <!-- Keep the same stock, folds and water marks as the painted desk.
+       Only the sheet crosses in front of the animated porthole. -->
+  <svg id="stock" viewBox="519 238 629 238" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <clipPath id="sheet-edge">
+        <path
+          d="M522 476 L525 362 Q526 260 537 243 L540 241 L828 240 L832 243 L836 240 L1106 238 L1110 239 L1136 257 Q1140 282 1146 476 Z"
+        />
+      </clipPath>
+    </defs>
+    <image href={watchUrl} width="1672" height="941" clip-path="url(#sheet-edge)" />
+  </svg>
   <div id="hood"></div>
   <div id="cabin">
     <canvas id="meters"></canvas>
@@ -494,7 +507,16 @@
     {#if s && me && mode}
       {#if mode === 'live'}
         {#if settings.night}
-          <Dispatch {s} p={me} {race} {wrongKey} {modHint} {bulletin} advance={() => audio.carriage()} />
+          <Dispatch
+            {s}
+            p={me}
+            {race}
+            {wrongKey}
+            {misprint}
+            {modHint}
+            {bulletin}
+            advance={() => audio.carriage()}
+          />
         {:else if race}
           <Chase
             {s}
@@ -505,11 +527,12 @@
               if (advance) audio.carriage()
             }}
             {wrongKey}
+            {misprint}
             {modHint}
             {bulletin}
           />
         {:else}
-          <Race {s} p={me} online={!!client.room} {wrongKey} {modHint} />
+          <Race {s} p={me} online={!!client.room} {wrongKey} {misprint} {modHint} />
         {/if}
       {:else}
         <Standings

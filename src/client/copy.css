@@ -1,0 +1,177 @@
+/* The typescript and the player's imprint share a single pitch. A printed
+   stop is half a cell in BOTH rows. Never animate the reading position. */
+.paired-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  grid-template-rows: repeat(2, 1.32em);
+  row-gap: 0.14em;
+  min-width: 0;
+  height: 100%;
+  text-align: left;
+  white-space: normal;
+  letter-spacing: 0;
+  font-kerning: none;
+  --pitch: 0.61em;
+  --mark: var(--red);
+  --bias: 0em;
+}
+.typescript {
+  row-gap: 0.25em;
+  padding: 0.84cqw 0 0 0.6cqw;
+  font:
+    400 5.77cqw/1.32 Strike,
+    'Courier New',
+    monospace;
+  --bias: -0.105em;
+}
+.transmission {
+  font: 500 34px/1.32 var(--mono);
+  --pitch: 0.6em;
+  padding-left: 4px;
+}
+.typebox .transmission {
+  font-size: 30px;
+}
+.narrow .transmission {
+  font-size: 26px;
+}
+.typebox > .paired-copy {
+  flex: 1;
+}
+.paired-copy[lang='zh-CN'] {
+  font-family:
+    'Source Han Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'STZhongsong', 'SimSun', 'Microsoft YaHei',
+    serif;
+  font-weight: 500;
+  --pitch: 1.1em;
+  --bias: 0.015em;
+}
+.typescript[lang='zh-CN'] {
+  font-size: 5.55cqw;
+  --pitch: 1.04em;
+}
+.type-row,
+.next-copy {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+  height: 1.32em;
+}
+.paired-copy .char,
+.paired-copy .han-stop {
+  position: relative;
+  display: block;
+  flex: 0 0 var(--pitch);
+  min-width: 0;
+  width: var(--pitch);
+  white-space: pre;
+  height: 1.32em;
+  line-height: 1.32;
+  text-align: center;
+}
+.paired-copy .han-stop {
+  flex-basis: calc(var(--pitch) / 2);
+  width: calc(var(--pitch) / 2);
+  /* Hide the unused right bearing of a full-width punctuation glyph. */
+  overflow: clip;
+  text-indent: -0.09em;
+  text-align: left;
+  opacity: 0.87;
+}
+.paired-copy .han-stop.centered {
+  text-indent: -0.225em;
+}
+.focus-row {
+  color: var(--copy);
+}
+/* Hold the writing baseline still until the last character. Completed rows
+   leave the sheet, and spare lines at the end of the course stay empty. */
+.read-ahead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1.32em;
+  min-width: 0;
+  color: var(--copy);
+}
+.typescript .read-ahead {
+  padding-top: 0.43em;
+  row-gap: 0.18em;
+}
+.typescript[data-depth='3'] .read-ahead {
+  grid-template-rows: repeat(3, 1.32em);
+}
+.typescript[data-depth='2'] .read-ahead {
+  grid-template-rows: repeat(2, 1.32em);
+}
+.next-copy {
+  opacity: 0.78;
+}
+.next-copy:nth-child(2) {
+  opacity: 0.68;
+}
+.next-copy:nth-child(3) {
+  opacity: 0.55;
+}
+.imprint {
+  color: var(--correct);
+}
+.imprint::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 1%;
+  bottom: calc(0.02em - var(--bias));
+  height: 1px;
+  background: currentColor;
+  opacity: 0.26;
+}
+.focus-row .current {
+  color: var(--ink);
+}
+.heat:not(.ready) .focus-row .current::after,
+.type-caret.mistake.gap::after {
+  content: '';
+  position: absolute;
+  left: 0.025em;
+  right: 0.025em;
+  bottom: calc(0.015em - var(--bias));
+  height: max(2px, 0.082em);
+  background: var(--mark);
+}
+.heat:not(.ready) .focus-row .current.gap::after,
+.type-caret.mistake.gap::after {
+  bottom: calc(0.15em - var(--bias));
+  height: 0.21em;
+  border: max(1.6px, 0.07em) solid var(--mark);
+  border-top: 0;
+  background: transparent;
+}
+.heat:not(.ready) .type-caret:not(.mistake)::before {
+  content: '';
+  position: absolute;
+  top: calc(0.16em + var(--bias));
+  left: 0;
+  width: max(1.8px, 0.069em);
+  height: 1em;
+  background: var(--mark);
+}
+.type-caret.mistake {
+  color: var(--mark);
+  text-decoration: line-through;
+  text-decoration-thickness: 0.06em;
+}
+.heat:has(.mistake) .focus-row .current {
+  color: var(--mark);
+}
+.paired-copy .ghost::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(-0.095em + var(--bias));
+  transform: translateX(-50%);
+  border-left: 0.13em solid transparent;
+  border-right: 0.13em solid transparent;
+  border-top: 0.175em solid var(--rival);
+}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Phrase from './Phrase.svelte'
+  import RollingText from './RollingText.svelte'
   import { ranking, speed, accuracy, type Snapshot, type Player } from '../../core/match.ts'
   import { correctionName } from '../../core/rules.ts'
   import { paceUnit } from '../../core/language.ts'
@@ -9,8 +9,10 @@
     p,
     online,
     wrongKey,
+    misprint,
     modHint,
-  }: { s: Snapshot; p: Player; online: boolean; wrongKey: string; modHint: string } = $props()
+  }: { s: Snapshot; p: Player; online: boolean; wrongKey: string; misprint?: string; modHint: string } =
+    $props()
   const ready = $derived(s.phase === 'ready')
   const left = $derived(Math.max(0, s.until - s.now))
   const remaining = $derived(s.rules.maxErrors - p.errors)
@@ -32,7 +34,7 @@
       )
     if (s.text[p.index] === ' ') return '按空格键'
     if (remaining === 1) return '再错一次即断讯'
-    if (!p.index) return s.lang === 'zh' ? '输入中文 · 标点免打' : '开始输入英文'
+    if (!p.index) return s.lang === 'zh' ? '照上行打 · 标点免打' : '照上行打 · ␣ 为空格'
     if (rank > s.cutoff) {
       const gap = ordered[s.cutoff - 1].index - p.index
       return gap > 0 ? '距晋级线 ' + gap + ' 字符' : '进度持平 · 抢先一步'
@@ -60,7 +62,11 @@
       </span>
     </div>
   </div>
-  {#key s.round}<Phrase text={s.text} marks={s.marks} index={p.index} />{/key}
+  {#key s.round}
+    <div class="typebox">
+      <RollingText text={s.text} marks={s.marks} index={p.index} {misprint} />
+    </div>
+  {/key}
   <div class="distance">
     <i id="myline" style:width={(100 * p.index) / s.text.length + '%'}></i>
     {#if challenger && !ready && challenger.index > 0}

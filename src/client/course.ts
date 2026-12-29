@@ -30,10 +30,18 @@ export function passageLengths(pack: Pack) {
   return { average, range: min === max ? String(min) : min + '–' + max }
 }
 
+let hanWords: Intl.Segmenter | undefined
+
 /** Split on actual spaces, including the space at the end of a row in its
  * input range. Cursor offsets always refer to the unmodified passage. */
 export function wrapRows(text: string, width: number, marks?: Marks) {
   const rows: { start: number; text: string }[] = []
+  // Word boundaries are a local reading aid. Never insert spaces into the
+  // scored string or make a browser dictionary a condition for playing.
+  if (marks && !hanWords && typeof Intl.Segmenter === 'function') {
+    hanWords = new Intl.Segmenter('zh-CN', { granularity: 'word' })
+  }
+  const words = marks ? hanWords?.segment(text) : undefined
   let start = 0
   while (start < text.length) {
     if (marks) {
@@ -47,7 +55,13 @@ export function wrapRows(text: string, width: number, marks?: Marks) {
         if (marks[end] && units >= width * 0.72) clause = end + 1
         end++
       }
-      if (end < text.length && clause > start) end = clause
+      if (end < text.length) {
+        if (clause > start) end = clause
+        else {
+          const word = words?.containing(end)?.index ?? end
+          if (word - start >= width * 0.72) end = word
+        }
+      }
       rows.push({ start, text: text.slice(start, end) })
       start = end
       continue

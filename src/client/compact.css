@@ -128,9 +128,6 @@
 .narrow .typebox {
   height: 123px;
 }
-.narrow .phrase {
-  line-height: 1.36;
-}
 .narrow .hudline {
   height: 61px;
   align-items: flex-start;

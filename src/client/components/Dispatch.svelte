@@ -12,6 +12,7 @@
     p,
     race,
     wrongKey,
+    misprint,
     modHint,
     bulletin,
     advance,
@@ -20,6 +21,7 @@
     p: Player
     race?: RaceView
     wrongKey: string
+    misprint?: string
     modHint: string
     bulletin: string
     advance: () => void
@@ -60,7 +62,7 @@
           : correctionName(s.rules.onError, s.lang)
     if (left <= 10000) return '倒计时　' + asClock(left)
     if (bulletin) return bulletin
-    if (!p.index) return zh ? '标点免打 · 错字照打' : '照原文打 · 下划线为空格'
+    if (!p.index) return zh ? '照上行打 · 标点免打' : '照上行打 · ␣ 为空格'
     if (race && (race.nearGate || (behind && race.approaching)))
       return (s.cutoff === 1 ? '冲刺' : '前 ' + s.cutoff + ' 名晋级') + '　·　' + race.left + ' 字'
     if (modHint) return modHint
@@ -112,6 +114,7 @@
   {#key s.gates ? 0 : s.round}
     <RollingText
       paper
+      {misprint}
       text={s.text}
       marks={s.marks}
       index={p.index}

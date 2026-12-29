@@ -13,6 +13,7 @@
     race,
     onColumn,
     wrongKey,
+    misprint,
     modHint,
     bulletin,
   }: {
@@ -21,6 +22,7 @@
     race: RaceView
     onColumn: (x: number, advance: boolean) => void
     wrongKey: string
+    misprint?: string
     modHint: string
     bulletin: string
   } = $props()
@@ -60,7 +62,7 @@
         (remaining === 1 ? '再错将过载' : '补打亮起的字符')
       )
     if (bulletin) return bulletin
-    if (!p.index) return s.lang === 'zh' ? '选词上屏 · 标点免打' : '开始输入英文 · 亮条代表空格'
+    if (!p.index) return s.lang === 'zh' ? '照上行打 · 标点免打' : '照上行打 · ␣ 为空格'
     if (urgent && race.nearGate) return race.danger ? '冲刺！追上安全线' : '守住席位！'
     if (p.errors) return '再连对 ' + (recoverAfter - (p.streak % recoverAfter)) + ' 字恢复一格'
     if (s.cutoff === 1 && race.approaching) return '最后冲刺'
@@ -134,6 +136,7 @@
     </div>
   </div>
   <RollingText
+    {misprint}
     {onColumn}
     marks={s.marks}
     text={s.text}

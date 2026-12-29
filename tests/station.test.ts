@@ -54,11 +54,15 @@ test('the typewriter never crops the ink, even on a tall or ultrawide display', 
     [3440, 1440],
     [5120, 1440],
   ]) {
-    const { desk, paper, glass, zoom } = watchFrame(w, h)
+    const { desk, paper, glass, zoom, sheet } = watchFrame(w, h)
     assert.ok(paper.x > 0 && paper.x + paper.width < w && paper.y > 48 && paper.y + paper.height < h)
     assert.ok(paper.width * 0.0577 > 16, 'body type on ' + w + ' × ' + h)
     assert.ok(Math.abs(paper.x - desk.x - 559 * zoom) < 0.01)
-    assert.ok(Math.abs(paper.y - desk.y - 258 * zoom) < 0.01)
+    assert.ok(Math.abs(paper.y - desk.y - 104 * zoom) < 0.01)
+    assert.ok(Math.abs(paper.y + paper.height - desk.y - 470 * zoom) < 0.01)
+    assert.ok(sheet.y > 0 && sheet.y < paper.y && sheet.y + sheet.height > paper.y + paper.height)
+    assert.ok(sheet.x < paper.x && sheet.x + sheet.width > paper.x + paper.width)
+    assert.ok(paper.height / paper.width > 0.66)
     assert.ok(Math.abs(glass.y - desk.y) < 0.01)
     assert.ok(Math.abs(glass.width - 1280 * zoom) < 0.01)
     if (w / h > 1.7 && w / h < 1.8) {

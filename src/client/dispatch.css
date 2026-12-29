@@ -4,7 +4,7 @@
   height: 100%;
   padding: 0;
   display: grid;
-  grid-template-rows: 13% 74% 13%;
+  grid-template-rows: 6.3cqw minmax(0, 1fr) 6.3cqw;
   color: var(--ink);
   position: relative;
 }
@@ -121,100 +121,20 @@
 .dispatch.ready #guide {
   font-size: max(12px, 2.85cqw);
 }
-.typescript {
-  display: grid;
-  grid-template-rows: repeat(3, 1fr);
-  align-items: center;
-  white-space: pre;
-  font:
-    400 5.77cqw/1.48 Strike,
-    'Courier New',
-    monospace;
-  letter-spacing: 0;
-  text-align: left;
-  padding: 1.15cqw 0 0 0.36cqw;
-  min-width: 0;
-}
-.type-row {
-  height: 1.48em;
-}
-.type-row .char {
-  position: relative;
-  display: inline-block;
-  width: 0.61em;
-  text-align: center;
-  color: color-mix(in srgb, var(--ink) 73%, transparent);
-  text-shadow: none;
-  animation: none;
-  background: none;
-  box-shadow: none;
-  border-radius: 0;
-}
-.type-row:not(.focus-row) .typed {
-  color: color-mix(in srgb, var(--correct) 88%, transparent);
-}
-.type-row.focus-row .typed {
-  color: var(--correct);
-}
-.dispatch.ready .type-row .current {
-  background: none;
-  outline: none;
-  color: color-mix(in srgb, var(--ink) 73%, transparent);
-  box-shadow: none;
-}
-.type-row .current {
-  color: var(--copy);
-}
-.dispatch:not(.ready) .current::before {
-  content: '';
-  position: absolute;
-  left: -0.035em;
-  top: 0.08em;
-  height: 1.02em;
-  width: max(1.7px, 0.075em);
-  background: var(--red);
-}
-.dispatch .char.gap.current::after,
-.dispatch.miss .char.current::after {
-  content: '';
-  position: absolute;
-  inset: auto 0.06em 0.29em 0.09em;
-  transform: none;
-  width: auto;
-  height: 0.078em;
-  background: var(--red);
-}
-.dispatch.miss .char.current {
-  color: var(--red);
-}
-.dispatch.miss .char.current::after {
-  height: 0.12em;
-  left: 0;
-  right: 0;
-}
-.type-row .ghost:not(.current)::after {
-  content: '';
-  position: absolute;
-  left: calc(50% - 0.115em);
-  bottom: 0.055em;
-  border-left: 0.115em solid transparent;
-  border-right: 0.115em solid transparent;
-  border-bottom: 0.16em solid var(--rival);
-}
 #monitor:has(.radio-log) {
   mix-blend-mode: normal !important;
 }
 #monitor .radio-log {
   position: absolute;
   z-index: 1;
-  top: 112%;
+  top: calc(100% + 12px);
   left: 50%;
   transform: translateX(-50%);
   background: #071316f2;
   box-shadow: 0 6px 23px #0009;
   width: min(115%, 94vw);
   height: auto;
-  max-height: 36dvh;
+  max-height: min(36dvh, calc(var(--below-paper) - 18px));
   overflow: auto;
   padding: 1.6cqw 2.9cqw 2cqw;
   border: 1px solid #bda98f66;

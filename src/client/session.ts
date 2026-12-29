@@ -9,6 +9,8 @@ import { protocol } from '../core/protocol.ts'
 import type { ConnectionRequest, InputMessage, Lobby, ToClient, ToServer } from '../core/protocol.ts'
 
 export interface ClientState {
+  /** Local-only ink. Never put a mistyped character at a rewound cursor. */
+  misprint?: { index: number; key: string }
   self: string
   connecting: boolean
   room?: Lobby
@@ -86,6 +88,11 @@ export class PlaySession {
     }
     const me = this.player(s)
     const screen = screenFor(s, me, watching)
+    if (
+      this.state.misprint &&
+      (s.phase !== 'live' || screen !== 'live' || this.state.misprint.index !== me.index)
+    )
+      delete this.state.misprint
     const countdown = s.phase === 'ready' ? Math.max(1, Math.ceil((s.until - s.now) / 1000)) : 0
     this.signals.update(s, me, this.hooks.effect, screen)
     const cue = screen === 'result' ? 'result' : screen + '-' + (s.gates ? 1 : s.round) + '-' + countdown
@@ -105,6 +112,7 @@ export class PlaySession {
     this.hooks.update({ ...this.state, match: { ...s, racers: s.racers.map((p) => ({ ...p })) } })
   }
   private resetRound() {
+    delete this.state.misprint
     this.seq = 0
     this.pending = []
     this.pausedAt = null
@@ -165,6 +173,7 @@ export class PlaySession {
       return
     }
     const { keys: key, wrong } = attempt(s.text, p.index, value)
+    const lastIndex = p.index + key.length - 1
     if (this.solo) {
       const result = this.solo.key(p.id, key, now - this.anchor, round)
       if (result === 'ignored') return
@@ -175,6 +184,8 @@ export class PlaySession {
       this.pending.push(event)
       echo(s, p, key)
     }
+    this.state.misprint =
+      wrong && p.index === lastIndex ? { index: lastIndex, key: key.slice(-1) } : undefined
     // One cue per IME confirmation. The submitted prefix is the only text
     // sent to the host. Pre-edit strings and unused suffixes stay local.
     this.hooks.effect({ type: 'key', key, wrong })

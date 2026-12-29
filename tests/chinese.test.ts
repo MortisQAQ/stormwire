@@ -195,8 +195,10 @@ test('solo IME pre-roll, pause and phrase effects respect the session clock and 
     [{ type: 'key', key: text.slice(0, 4) + '錯', wrong: true }],
   )
   assert.equal(state.match!.racers[0].index, 4)
+  assert.deepEqual(state.misprint, { index: 4, key: '錯' })
   session.strike('錯', introMs + 300)
   session.strike(text.slice(4, 6) + '錯', introMs + 400)
+  assert.equal(state.misprint, undefined, 'do not print the error at the rewound cursor')
   assert.deepEqual(
     events.find((e) => e.type === 'overload'),
     { type: 'overload', rewind: 2 },

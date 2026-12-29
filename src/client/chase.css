@@ -171,47 +171,6 @@
 .beacon.out::before {
   content: '×';
 }
-.transmission {
-  display: grid;
-  grid-template-rows: 27px 51px 43px 35px;
-  align-items: center;
-  overflow: hidden;
-  text-align: left;
-  font: 500 34px/1.23 var(--mono);
-  white-space: pre;
-  mask-image: linear-gradient(transparent 0%, #000 17%, #000 82%, transparent);
-}
-.transmission-row {
-  color: var(--copy);
-  height: 1.23em;
-  padding-left: 4px;
-  position: relative;
-}
-.transmission-row:first-child,
-.transmission-row:last-child {
-  opacity: 0.47;
-}
-.transmission .focus-row {
-  color: var(--ink);
-  text-shadow: 0 0 12px transparent;
-}
-.transmission .current {
-  text-shadow: none;
-}
-.transmission .typed {
-  color: var(--correct);
-}
-.transmission .ghost::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -6px;
-  transform: translateX(-50%);
-  border-bottom: 8px solid var(--rival);
-  border-left: 6px solid transparent;
-  border-right: 6px solid transparent;
-  filter: drop-shadow(0 0 4px #fa624c88);
-}
 .telemetry {
   color: var(--copy);
   font: 500 16px var(--mono);
@@ -335,10 +294,6 @@
 }
 .narrow .gate-status b {
   text-align: right;
-}
-.narrow .transmission {
-  font-size: 26px;
-  grid-template-rows: 25px 41px 37px 32px;
 }
 .narrow .telemetry {
   font-size: 14px;
@@ -554,12 +509,6 @@
 }
 .chase .station:nth-child(odd).out {
   animation-delay: 0.08s;
-}
-.transmission .ghost::before {
-  bottom: -5px;
-}
-.chase.ready .transmission-row:not(.focus-row) {
-  opacity: 0.46;
 }
 .narrow .chase-header {
   row-gap: 1px;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { ChaseDeck, parsePack, randomSource } from '../src/core/pack.ts'
 import { passage } from '../src/core/language.ts'
-import { quickChoice, quickPacks } from '../src/client/course.ts'
+import { wrapRows, quickChoice, quickPacks } from '../src/client/course.ts'
 import { PlaySession, initialState } from '../src/client/session.ts'
 import { Match } from '../src/core/match.ts'
 import { people } from './support.ts'
@@ -43,6 +43,60 @@ test('all menu combinations point to real packs, with distinct length bands and 
   const zh = builtIn('zh-odd')
   assert.ok(zh.lines.some((line) => line.includes('欢迎光淋')))
   assert.equal(quickChoice({ ...en, id: 'custom' }).theme, undefined)
+})
+
+test('typescripts fit the paper and the accepted rows cover every character exactly once', () => {
+  for (const lang of ['en', 'zh'] as const) {
+    const ids = [...quickPacks.fun[lang], ...quickPacks.sea[lang]]
+    const lines = ids.flatMap((id) => builtIn(id).lines)
+    if (lang === 'zh') lines.push('雨，'.repeat(45))
+    for (const line of lines) {
+      const { text, marks } = passage(line, lang)
+      for (const width of marks ? [12, 17, 20] : [22, 28, 37]) {
+        const rows = wrapRows(text, width, marks)
+        let cursor = 0
+        for (const { start, text: part } of rows) {
+          assert.equal(start, cursor)
+          const end = start + part.length
+          assert.ok(start < end && end <= text.length)
+          assert.equal(part, text.slice(start, end))
+          if (!marks && end !== text.length) assert.equal(text[end - 1], ' ')
+          let units = 0
+          for (let i = start; i < end; i++) units += marks?.[i] ? 1.5 : 1
+          assert.ok(units <= width)
+          cursor = end
+        }
+        assert.equal(cursor, text.length)
+      }
+    }
+  }
+})
+
+test('the long sheet fits the next three lines without splitting an English word', () => {
+  const text =
+    'we heard them knock three times below us in the middle of a very long night and we heard them again before the lights went out'
+  const rows = wrapRows(text, 28)
+  assert.equal(rows[0].text, 'we heard them knock three ')
+  assert.ok(rows[1].text.startsWith('times below us'))
+  assert.ok(
+    rows
+      .slice(0, 4)
+      .map((r) => r.text)
+      .join('').length >= 95,
+  )
+})
+
+test('a Chinese clause keeps its punctuation and a word near the right edge can move intact', () => {
+  const { text, marks } = passage(
+    '雨下得很大，街角那家伞店把欢迎光临写成了欢迎光淋。我踩着水进去。',
+    'zh',
+  )
+  const full = wrapRows(text, 17, marks)
+  assert.ok(full[0].text.endsWith('欢迎光临'))
+  assert.equal(full[1].start, 16)
+  const shorter = wrapRows(text, 16, marks)
+  if (typeof Intl.Segmenter === 'function' && Intl.Segmenter.supportedLocalesOf('zh-CN').length)
+    assert.ok(shorter[1].text.startsWith('光临'))
 })
 
 test('each chase deck exhausts every passage and avoids repeats at the seam, even on a fixed seed', () => {

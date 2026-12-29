@@ -409,6 +409,17 @@
   width: 100%;
   height: 100%;
 }
+#stock {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  /* The bottom is tucked behind the typebars. Blend into the part of
+     the original painting immediately above the roller. */
+  mask-image: linear-gradient(#000 91%, transparent);
+}
+[data-scene='watch'] #stock {
+  display: block;
+}
 #typebars {
   position: absolute;
   left: 30.50239%;

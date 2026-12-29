@@ -56,6 +56,7 @@ export function openView(preference = 1, onSurface?: () => void) {
   }
   const rack = instruments(meters, keys, invalidate)
   const desk = node('watch')
+  const sheet = node('stock')
   const action = typewriter(canvas('typebars').getContext('2d')!, node('desk') as HTMLImageElement)
   let scene: Scene = 'station'
   const fleet = new Moorings()
@@ -92,6 +93,7 @@ export function openView(preference = 1, onSurface?: () => void) {
     if (night) {
       for (const [el, rect] of [
         [desk, watch.desk],
+        [sheet, watch.sheet],
         [windowBox, watch.glass],
       ] as const) {
         el.style.left = rect.x + 'px'
@@ -104,6 +106,7 @@ export function openView(preference = 1, onSurface?: () => void) {
         screen.style.top = watch.paper.y + 'px'
         screen.style.width = watch.paper.width + 'px'
         screen.style.height = watch.paper.height + 'px'
+        screen.style.setProperty('--below-paper', h - watch.paper.y - watch.paper.height + 'px')
       }
     } else {
       const plate = 'translate(-50%,-50%) scale(' + f.front + ')'

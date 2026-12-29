@@ -74,53 +74,6 @@
   display: flex;
   align-items: center;
 }
-.phrase {
-  font-family: var(--mono);
-  line-height: 1.44;
-  color: var(--ink);
-  font-weight: 500;
-  letter-spacing: 0;
-  word-break: normal;
-  white-space: normal;
-  flex: 1;
-  text-align: left;
-}
-.phrase .word {
-  display: inline-block;
-  white-space: pre;
-}
-.char {
-  position: relative;
-  border-radius: 2px;
-}
-.typed {
-  color: var(--correct);
-  text-shadow: 0 0 10px transparent;
-}
-.current {
-  background: var(--cursor);
-  color: var(--on-cursor);
-  box-shadow: 0 0 20px #57240720;
-}
-.char.gap.current::after {
-  content: '';
-  width: 0.27em;
-  height: 2px;
-  background: #87aaa1;
-  position: absolute;
-  top: 71%;
-  left: 50%;
-  transform: translateX(-50%);
-}
-.char.gap.current::after {
-  background: var(--on-cursor);
-  width: 0.4em;
-  height: 3px;
-}
-.miss .current {
-  background: var(--red);
-  color: var(--on-cursor);
-}
 .risk #lamps i:not(.off) {
   background: var(--orange);
 }
@@ -485,16 +438,6 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.heat.ready .current {
-  box-shadow: 0 0 14px #0c523451;
-  background: transparent;
-  color: var(--orange);
-  outline: 2px solid var(--orange);
-  outline-offset: 1px;
-}
-.heat.ready .phrase {
-  color: var(--copy);
-}
 .pass,
 .endcopy,
 .homecopy {
@@ -582,19 +525,6 @@
 .cutline.behind {
   background: var(--red);
   box-shadow: 0 0 8px #ff5d3e88;
-}
-.char.typed:not(.gap) {
-  animation: strike-light 0.16s ease-out;
-}
-@keyframes strike-light {
-  0% {
-    color: var(--ink);
-    text-shadow: 0 0 11px #ffec8ddd;
-  }
-  60% {
-    color: var(--mint);
-    text-shadow: 0 0 8px #66eec465;
-  }
 }
 .racer.out {
   animation: drop-contact 0.28s ease-out;

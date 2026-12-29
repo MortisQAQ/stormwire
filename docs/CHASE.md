@@ -37,7 +37,7 @@
 | 可核对的文件名或标识 | 由此提出的设计假设 | Stormwire 的实现 |
 | --- | --- | --- |
 | `matchprogress` 里分了 `player_local`、`player_rival`、`player_rival_dead`、`leader`、阶段点与终点 | 用同一坐标系表达群体位置，让出局保留痕迹 | 电文字符数是唯一坐标。绿色菱形是自己，橘色标记是追赶目标，断讯位置留叉号。决胜时放大两台的字符差 |
-| `texttotype` 有行、光标、错键光效、输入阻塞标记，另有 `textdrawer/pages/gameplay` | 正文排版和机器显示可以拆开 | [RollingText](../src/client/components/RollingText.svelte) 只显示四行，保留行末空格。正文走 DOM，三维机柜可以独立降级 |
+| `texttotype` 有行、光标、错键光效、输入阻塞标记，另有 `textdrawer/pages/gameplay` | 正文排版和机器显示可以拆开 | [RollingText](../src/client/components/RollingText.svelte) 按列对齐上行原稿与下行输入，保留行末空格。正文走 DOM，三维机柜可以独立降级 |
 | `GetLocalCarriage`、`OnLocalCarriageChanged`、`OnRep_Carriage` 同时存在 | 本地反馈和同步后的光标变化值得分开处理 | [PlaySession](../src/client/session.ts) 先预测自己的按键，收到确认后重放未确认输入。只有房间决定名次和淘汰 |
 | `MistakeExtraNum`、`MistakeMissedNum`、`MistakeIncorrectNum` 和每字回卷时间、回卷上限、阻塞时间等名称 | 错误分类、进度损失和反馈时长可以各自调节 | [共享输入判定](../src/core/chase.ts) 分开累计失误、当前损伤和净进度。默认耗尽三格才回退，下一次按键立即有效 |
 | `cf_botpace_battleroyale`、`cf_botpace_rounds`、`PaceCurveOffset`、`PaceCurveSpeed`、`CharsPerMinDeviation` | 不同模式和选手应有不同节奏 | [对手计划](../src/core/bots.ts) 按种子预排每个选手的短冲、长冲、词间迟疑和错键。开赛后无法读取人类速度来调整计划 |

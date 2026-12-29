@@ -17,10 +17,11 @@
 | 层 | 工作方式 | 修改入口 |
 | --- | --- | --- |
 | 外景与标题 | 主菜单与按钮独立。竖屏将同一张母图的吊舱和字标上下排布 | [Descent.svelte](../src/client/components/Descent.svelte)、[night.css](../src/client/night.css) |
-| 机位 | 1672 × 941 母图，纸面从 (559, 258) 起算，印字区 550 × 212。舷窗从 (230, 0) 起算，范围 1280 × 393。16:9 画面里的整张纸约占屏宽的 42% | [watchFrame](../src/art/optics.ts)、[场景切换](../src/art/view.ts) |
+| 机位 | 1672 × 941 母图。印字区从 (559, 104) 起算，尺寸 550 × 366，底边固定在滚筒上方。舷窗从 (230, 0) 起算，范围 1280 × 393。常见 16:9 桌面画面里的纸张约占屏宽的 42% | [watchFrame](../src/art/optics.ts)、[场景切换](../src/art/view.ts) |
+| 卷纸 | SVG 沿折角和受潮的左边缘裁出母图中的纸，放到动态舷窗前方。纸尾与原画在滚筒处叠合，击键和纸面使用同一个缩放比例 | [App.svelte](../src/client/App.svelte) 的 `#stock`、[night.css](../src/client/night.css) |
 | 水下 | 远舱放在纸张上方，近舱靠右。舷窗遮罩避开左灯、纸边和窗框。断电和上浮沿用同一套比赛事件 | [泊位](../src/art/line.ts)、[悬缆](../src/art/water.ts) |
 | 机械动作 | 键帽从母图取样，按键下沉后回弹。每根字杆绕自己的支点向色带运动，空格只下压长键。减少动态效果时保持静止 | [typewriter.ts](../src/art/typewriter.ts) |
-| 纸面 | 三行、每行最多 28 个字符，保留行末空格。按键后更新墨色、红色竖线和对手三角。点名次展开字差 | [Dispatch.svelte](../src/client/components/Dispatch.svelte)、[dispatch.css](../src/client/dispatch.css) |
+| 纸面 | 上行原稿，下行落墨，横线下方预读三行。每行英文最多 28 格，中文 17 格，标点占半格。红线与下方光标对齐 | [RollingText.svelte](../src/client/components/RollingText.svelte)、[copy.css](../src/client/copy.css) |
 
 更换背景时先校准印字区、舷窗和击键坐标。保持两幅母图的文件名与许可记录一致，编码方式见[素材记录](../assets/PRODUCTION.md)。运行 `npm run test:browser -- night` 验证八种尺寸上的纸边、切换场景时的输入连续性和结算。实测外观建议同时检查低功耗模式、实时 3D 和竖屏。
 
@@ -34,7 +35,7 @@
 
 | 位置 | 玩家能看到的事 | 事件来源 |
 | --- | --- | --- |
-| 穿孔纸 | 当前行固定，墨色区分已打和待打，三角指向追逐目标 | `wrapRows`、`raceView` |
+| 穿孔纸 | 原稿和输入分两行，下方预读一行。三角指向追逐目标 | `wrapRows`、`raceView` |
 | 导轨和圆键 | 键帽下沉再回弹，导轨跟随列位置，换行时右上方铃锤敲响一次 | 本地按键、当前行与列 |
 | 左表、右管、下排指示灯 | 打字速度、在线数、剩余信号 | 共用比赛快照 |
 | 井内 | 靠近领先者时能看到目标进度，吊舱轻微升降，处于淘汰区的灯变红 | 舱位、相对字距、晋级人数 |
